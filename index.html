@@ -417,9 +417,9 @@
         </div>
 
         <div id="signatureStep" class="hidden space-y-4">
-          <label id="ackCheckboxLabel" class="flex items-start gap-3 p-3 rounded-xl border-2 border-gray-200 bg-gray-50 cursor-pointer transition select-none">
-            <input id="ackCheckbox" type="checkbox" class="mt-0.5 w-5 h-5 rounded accent-[#3B185F] cursor-pointer" />
-            <span class="text-sm font-semibold text-gray-800 leading-snug">
+          <label id="ackCheckboxLabel" class="flex items-start gap-3.5 p-4 rounded-2xl border-2 border-gray-200 bg-gray-50 cursor-pointer transition select-none">
+            <input id="ackCheckbox" type="checkbox" disabled class="mt-0.5 w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-md accent-[#3B185F] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50" />
+            <span class="text-sm sm:text-base font-semibold text-gray-800 leading-snug">
               ข้าพเจ้าได้อ่านและรับทราบรายละเอียดตามประกาศนี้ครบถ้วนแล้ว และตกลงที่จะปฏิบัติตามอย่างเคร่งครัด
             </span>
           </label>
@@ -1099,19 +1099,34 @@
 
     function updateAckLockState() {
       const ackCheckbox = document.getElementById('ackCheckbox');
+      const ackLabel = document.getElementById('ackCheckboxLabel');
       const canvasWrapper = document.getElementById('canvasWrapper');
       const saveBtn = document.getElementById('saveSignatureBtn');
       const pdfLinkBtn = document.getElementById('signModalPdfLink');
       const pdfWarn = document.getElementById('pdfWarningText');
       const pdfDone = document.getElementById('pdfOpenedText');
-      const canSign = Boolean(hasOpenedPdf && ackCheckbox && ackCheckbox.checked);
 
       const topic = getActiveTopic();
       const hasPdf = !!(topic && topic.pdfUrl && topic.pdfUrl.trim());
+      const hasReadDoc = !hasPdf || hasOpenedPdf;
+
       if (pdfWarn && pdfDone && hasPdf) {
         pdfWarn.classList.toggle('hidden', hasOpenedPdf);
         pdfDone.classList.toggle('hidden', !hasOpenedPdf);
       }
+
+      if (ackCheckbox) {
+        ackCheckbox.disabled = !hasReadDoc;
+        if (!hasReadDoc) ackCheckbox.checked = false;
+      }
+      if (ackLabel) {
+        ackLabel.classList.toggle('opacity-60', !hasReadDoc);
+        ackLabel.classList.toggle('cursor-not-allowed', !hasReadDoc);
+        ackLabel.classList.toggle('border-emerald-300', hasReadDoc && !!(ackCheckbox && ackCheckbox.checked));
+        ackLabel.classList.toggle('bg-emerald-50/60', hasReadDoc && !!(ackCheckbox && ackCheckbox.checked));
+      }
+
+      const canSign = Boolean(hasReadDoc && ackCheckbox && ackCheckbox.checked);
       if (canvasWrapper) {
         canvasWrapper.classList.toggle('opacity-50', !canSign);
         canvasWrapper.classList.toggle('pointer-events-none', !canSign);
@@ -1151,7 +1166,9 @@
         return { x: clientX - r.left, y: clientY - r.top };
       };
       const startDraw = (evt) => {
-        if (!hasOpenedPdf || !document.getElementById('ackCheckbox')?.checked) return;
+        const topic = getActiveTopic();
+        const hasReadDoc = !(topic && topic.pdfUrl && topic.pdfUrl.trim()) || hasOpenedPdf;
+        if (!hasReadDoc || !document.getElementById('ackCheckbox')?.checked) return;
         evt.preventDefault();
         isDrawing = true;
         const pos = getPos(evt);
@@ -1381,7 +1398,13 @@
       if (pdfLinkBtn) pdfLinkBtn.classList.remove('pdf-blink-btn');
       document.getElementById('signModal').classList.add('hidden');
       document.getElementById('signModal').classList.remove('flex');
-      showToast(`บันทึกลายเซ็นของ ${signingEmp.id} ${signingEmp.first} เรียบร้อยแล้ว`, 'success');
+      const empSummary = `${signingEmp.id} ${signingEmp.first}`;
+      if (currentUser && !currentUser.isAdmin) {
+        logout();
+        showToast(`บันทึกลายเซ็นของ ${empSummary} เรียบร้อยแล้ว และออกจากระบบอัตโนมัติ`, 'success');
+      } else {
+        showToast(`บันทึกลายเซ็นของ ${empSummary} เรียบร้อยแล้ว`, 'success');
+      }
     });
 
     document.getElementById('doneEnterBtn').addEventListener('click', () => {
