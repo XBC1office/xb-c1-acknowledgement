@@ -19,6 +19,21 @@
       touch-action: none;
       cursor: crosshair;
     }
+    @keyframes pdfButtonBlink {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.75);
+        filter: brightness(1);
+      }
+      50% {
+        transform: scale(1.02);
+        box-shadow: 0 0 0 12px rgba(2, 132, 199, 0);
+        filter: brightness(1.14);
+      }
+    }
+    .pdf-blink-btn {
+      animation: pdfButtonBlink 1.3s ease-in-out infinite;
+    }
     @media print {
       .no-print { display: none !important; }
       body { background: white !important; }
@@ -103,7 +118,7 @@
             </button>
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1.5">เดือนที่ชอบ (3 ตัวอักษรภาษาอังกฤษ)</label>
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">3 ตัวเดือนเกิด (3 ตัวอักษรภาษาอังกฤษ)</label>
             <div class="relative">
               <i class="fa-solid fa-key absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
               <input id="loginMonthPass" type="text" maxlength="3" placeholder="เช่น JAN, MAR, DEC"
@@ -349,7 +364,7 @@
           <!-- Prominent PDF Button -->
           <div id="signModalPdfBox" class="hidden mt-3 pt-3 border-t border-amber-200">
             <a id="signModalPdfLink" href="#" target="_blank" rel="noopener noreferrer"
-              class="w-full py-3.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base sm:text-lg shadow-lg border-2 border-sky-300 flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]">
+              class="pdf-blink-btn w-full py-3.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base sm:text-lg shadow-lg border-2 border-sky-300 flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]">
               <i class="fa-solid fa-file-pdf text-2xl"></i>
               <span>เปิดอ่านเอกสารก่อน คลิก! รับทราบ</span>
               <i class="fa-solid fa-arrow-up-right-from-square text-sm"></i>
@@ -368,7 +383,7 @@
         <!-- Step 1: Verify Favorite Month -->
         <div id="verifyStep" class="space-y-3">
           <label class="block text-sm font-bold text-[#3B185F]">
-            กรอกรหัสผ่าน (3 ตัวอักษรภาษาอังกฤษของเดือนที่ชอบ)
+            กรอกรหัสผ่าน (3 ตัวเดือนเกิดภาษาอังกฤษ)
           </label>
           <div class="flex gap-2">
             <input id="monthPassInput" type="text" maxlength="3" placeholder="เช่น JAN, DEC"
@@ -377,6 +392,8 @@
               ตรวจสอบ
             </button>
           </div>
+          <p class="text-[11px] text-gray-400">* หากไม่เคยตั้งค่ารหัสมาก่อน ให้กรอก <strong>JAN</strong> หรือ 3 ตัวเดือนเกิดที่แอดมินแจ้ง</p>
+        </div>
           <p class="text-[11px] text-gray-400">* หากไม่เคยตั้งค่ารหัสมาก่อน ให้กรอก <strong>JAN</strong> หรือรหัส 3 ตัวอักษรที่แอดมินแจ้ง</p>
         </div>
 
@@ -501,6 +518,13 @@
       </div>
 
       <div id="pdfScrollContainer" class="flex-1 overflow-y-auto bg-gray-100 p-3 sm:p-5 space-y-4">
+        <!-- แถบคำเตือนกระพริบให้เลื่อนอ่าน PDF จนถึงด้านล่างสุด -->
+        <div class="bg-amber-100 border-2 border-amber-400 text-amber-950 rounded-2xl px-4 py-3 text-center shadow-sm animate-pulse">
+          <p class="text-base sm:text-xl font-extrabold flex items-center justify-center gap-2">
+            <i class="fa-solid fa-angles-down text-red-600"></i>
+            <span>กรุณาอ่านและสไลด์หน้าจอลงไปล่างสุด แล้วกด "อ่านครบแล้ว"</span>
+          </p>
+        </div>
         <div class="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
           <iframe id="pdfViewerFrame" src="" class="w-full h-[78vh] border-0" loading="lazy"></iframe>
         </div>
@@ -947,7 +971,7 @@
       const topic = getActiveTopic();
       const alreadySigned = !!(state.signatures[topic.id] && state.signatures[topic.id][emp.id]);
       if (!alreadySigned) {
-        openSignModal(emp.id, true);
+        showToast(`เข้าสู่ระบบสำเร็จ — กรุณาคลิกที่ชื่อของคุณ (${emp.id} ${emp.first}) ใน SHIFT ${emp.shift} เพื่ออ่านเอกสารและเซ็นชื่อ`, 'info');
       }
     }
 
