@@ -1,36 +1,1577 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>XB-C1 Acknowledgement Demo</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f7f2fa;color:#3b185f;font-family:Arial,Tahoma,sans-serif}header{background:#3b185f;color:#fff;text-align:center;padding:22px}main{max-width:560px;margin:25px auto;padding:12px}.card{background:white;padding:24px;border-radius:16px;box-shadow:0 3px 14px #ddd}input,button{width:100%;padding:13px;margin:10px 0;border-radius:9px;font-size:16px}input{border:1px solid #aaa}button{background:#5b2a86;color:#fff;border:0;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #b68bdf}.hidden{display:none}.notice{background:#f7f2fa;border-radius:10px;padding:15px}.hint{font-size:13px;color:#595064}.error{color:#b42318}canvas{width:100%;height:150px;border:2px dashed #9b75b7;border-radius:10px;touch-action:none;background:white}.row{display:flex;gap:8px}.row button{flex:1}.status{color:#116329;font-weight:bold}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบรับทราบและลงลายมือชื่อพนักงาน XB-C1</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Sarabun & Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Sarabun', 'Inter', sans-serif;
+      background-color: #f4f2f8;
+    }
+    .signature-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .print-break { page-break-inside: avoid; }
+    }
+  </style>
 </head>
-<body>
-<header><h2>XB-C1</h2><p>Acknowledgement &amp; E-Signature</p></header>
-<main>
-<section class="card" id="loginPage"><h3>เข้าสู่ระบบพนักงาน (ทดลอง)</h3><p>กรอกรหัสทดลอง PER.NO</p><input id="perno" inputmode="numeric" autocomplete="off" placeholder="10001"><button id="loginBtn">เข้าสู่ระบบ</button><p class="error" id="loginError" role="alert"></p><p class="hint">ข้อมูลจำลองเท่านั้น ไม่มีรายชื่อพนักงานจริงและไม่มีการเชื่อมฐานข้อมูล</p></section>
-<section class="card hidden" id="employeePage"><h3>ประกาศสำหรับรับทราบ</h3><p>รหัส: <b id="employeeId"></b> | พนักงานทดลอง</p><div class="notice"><h4>ตัวอย่างประกาศ XB-C1</h4><p>กรุณาอ่านและรับทราบแนวทางการส่งมอบงานระหว่างกะ (ข้อความทดลอง)</p></div><label><input id="ack" type="checkbox" style="width:auto"> ข้าพเจ้าได้อ่านและรับทราบประกาศนี้</label><button id="nextBtn">ไปขั้นตอนลงชื่อ</button><p class="error" id="ackError" role="alert"></p><button id="logoutBtn">ออกจากระบบ</button></section>
-<section class="card hidden" id="signaturePage"><h3>ลงลายมือชื่อ (ทดลอง)</h3><p class="hint">รหัสเดือนที่ชอบสำหรับทดสอบคือ MAY เท่านั้น ไม่ใช่ระบบยืนยันตัวตนจริง</p><label for="month">เดือนที่ชอบ (3 ตัวอักษร)</label><input id="month" maxlength="3" autocomplete="off" placeholder="เช่น MAY"><button id="unlockBtn">ปลดล็อก</button><div id="padSection" class="hidden"><p>เซ็นชื่อด้วยนิ้วหรือเมาส์</p><canvas id="pad"></canvas><div class="row"><button id="clearBtn">ล้างลายเซ็น</button><button id="saveBtn">ยืนยันรับทราบ</button></div></div><p class="error" id="sigError" role="alert"></p><p id="savedStatus" class="status" aria-live="polite"></p><button id="backBtn">กลับหน้าประกาศ</button></section>
-</main>
-<script>
-const $=id=>document.getElementById(id);
-function show(id){['loginPage','employeePage','signaturePage'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
-$('loginBtn').addEventListener('click',()=>{if($('perno').value.trim()!=='10001'){$('loginError').textContent='กรุณาใช้รหัสทดลอง 10001';return;}$('loginError').textContent='';$('employeeId').textContent='10001';show('employeePage');});
-$('nextBtn').addEventListener('click',()=>{if(!$('ack').checked){$('ackError').textContent='กรุณาเลือกยืนยันว่าอ่านประกาศแล้ว';return;}$('ackError').textContent='';$('month').value='';$('padSection').classList.add('hidden');$('sigError').textContent='';$('savedStatus').textContent='';show('signaturePage');});
-$('logoutBtn').addEventListener('click',()=>{$('perno').value='';$('ack').checked=false;show('loginPage');});
-$('backBtn').addEventListener('click',()=>show('employeePage'));
-const canvas=$('pad'),ctx=canvas.getContext('2d');let drawing=false,drawn=false;
-function resetPad(){const rect=canvas.getBoundingClientRect(),scale=window.devicePixelRatio||1;canvas.width=Math.round(rect.width*scale);canvas.height=Math.round(rect.height*scale);ctx.setTransform(scale,0,0,scale,0,0);ctx.lineWidth=2.5;ctx.lineCap='round';ctx.strokeStyle='#242033';drawn=false;}
-$('unlockBtn').addEventListener('click',()=>{if($('month').value.trim().toUpperCase()!=='MAY'){$('sigError').textContent='รหัสทดลองไม่ถูกต้อง';return;}$('sigError').textContent='';$('padSection').classList.remove('hidden');resetPad();});
-function pos(e){const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];}
-canvas.addEventListener('pointerdown',e=>{drawing=true;canvas.setPointerCapture(e.pointerId);const [x,y]=pos(e);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.1,y+.1);ctx.stroke();drawn=true;});
-canvas.addEventListener('pointermove',e=>{if(!drawing)return;const [x,y]=pos(e);ctx.lineTo(x,y);ctx.stroke();});
-canvas.addEventListener('pointerup',()=>drawing=false);canvas.addEventListener('pointercancel',()=>drawing=false);
-$('clearBtn').addEventListener('click',resetPad);
-$('saveBtn').addEventListener('click',()=>{if(!drawn){$('sigError').textContent='กรุณาเซ็นชื่อก่อน';return;}$('sigError').textContent='';$('savedStatus').textContent='ทดลองลงชื่อสำเร็จ (ไม่ได้บันทึกหรือส่งข้อมูลไปยังเซิร์ฟเวอร์)';});
-</script>
+<body class="text-gray-800 min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box Container (No alert/confirm) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirmModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[9998] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-fade-in">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        </div>
+        <h3 id="confirmTitle" class="text-lg font-bold text-gray-900">ยืนยันการทำรายการ</h3>
+      </div>
+      <p id="confirmMessage" class="text-gray-600 text-sm mb-6 leading-relaxed"></p>
+      <div class="flex justify-end gap-3">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 font-medium hover:bg-gray-50 transition">ยกเลิก</button>
+        <button id="confirmOkBtn" class="px-5 py-2 rounded-xl bg-red-600 text-white font-semibold hover:bg-red-700 transition shadow-sm">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIN SCREEN ================= -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#2d1149] via-[#3B185F] to-[#5b2a86]">
+    <div class="bg-white/95 backdrop-blur rounded-3xl shadow-2xl w-full max-w-md p-6 sm:p-8 border border-white/20">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 rounded-2xl bg-[#3B185F] text-white flex items-center justify-center mx-auto mb-4 shadow-lg">
+          <i class="fa-solid fa-file-signature text-2xl"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-[#3B185F]">XB-C1 E-Signature</h1>
+        <p class="text-gray-500 text-sm mt-1">ระบบรับทราบประกาศและลงลายมือชื่อพนักงาน</p>
+      </div>
+
+      <!-- กล่องแสดงหัวข้อและเนื้อหาประกาศบนหน้าแรก -->
+      <div class="mb-5 bg-purple-50/90 border border-purple-200 rounded-2xl p-4 text-left">
+        <div class="flex items-center gap-1.5 text-xs font-bold text-[#3B185F] mb-1">
+          <i class="fa-solid fa-bullhorn"></i>
+          <span>เรื่องที่ต้องการให้รับทราบ</span>
+        </div>
+        <h2 id="loginAnnounceTitle" class="text-sm font-extrabold text-gray-900 leading-snug"></h2>
+        <p id="loginAnnounceContent" class="text-xs text-gray-600 mt-1 whitespace-pre-line leading-relaxed"></p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <!-- ขั้นที่ 1: กรอกรหัสพนักงาน -->
+        <div id="loginStep1" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">รหัสพนักงาน (PER.NO)</label>
+            <div class="relative">
+              <i class="fa-solid fa-id-badge absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input id="loginEmpId" type="text" inputmode="numeric" placeholder="เช่น 99999" required
+                class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] focus:border-[#3B185F] outline-none text-base transition" />
+            </div>
+            <p class="text-xs text-gray-400 mt-1.5">กรอกรหัสพนักงาน 5 หลักเพื่อดำเนินการต่อ</p>
+          </div>
+          <button id="loginNextBtn" type="button" class="w-full py-3.5 rounded-xl bg-[#3B185F] hover:bg-[#4e217d] text-white font-bold text-base shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2">
+            ถัดไป <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+
+        <!-- ขั้นที่ 2: กรอกรหัสเดือนที่ชอบ -->
+        <div id="loginStep2" class="hidden space-y-4">
+          <div class="bg-purple-50 border border-purple-100 rounded-xl p-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-full bg-[#3B185F] text-white flex items-center justify-center text-sm shrink-0">
+                <i class="fa-solid fa-user"></i>
+              </div>
+              <div class="text-left">
+                <p id="loginPreviewName" class="text-sm font-bold text-[#3B185F] leading-tight"></p>
+                <p id="loginPreviewMeta" class="text-xs text-gray-500"></p>
+              </div>
+            </div>
+            <button id="loginBackBtn" type="button" class="text-xs font-semibold text-gray-500 hover:text-[#3B185F] px-2 py-1 rounded-lg hover:bg-white transition">
+              <i class="fa-solid fa-pen"></i> เปลี่ยน
+            </button>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">รหัสผ่าน (3 ตัวอักษรของเดือนที่ชอบ)</label>
+            <div class="relative">
+              <i class="fa-solid fa-key absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
+              <input id="loginMonthPass" type="text" maxlength="3" placeholder="เช่น JAN, MAR, DEC"
+                class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] focus:border-[#3B185F] outline-none text-base uppercase font-bold tracking-widest transition" />
+            </div>
+            <p class="text-xs text-gray-400 mt-1.5">ยืนยันตัวตนก่อนเข้าดูข้อมูลกลุ่มและเซ็นรับทราบ</p>
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-[#3B185F] hover:bg-[#4e217d] text-white font-bold text-base shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            เข้าสู่ระบบ
+          </button>
+        </div>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+        <span>จำนวนพนักงานทั้งหมด: <strong class="text-[#3B185F]">58 คน</strong></span>
+        <button id="openAdminLoginBtn" class="text-[#3B185F] hover:underline font-bold flex items-center gap-1 py-1 px-2 rounded-lg hover:bg-purple-50 transition">
+          <i class="fa-solid fa-shield-halved"></i> Admin
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Password Modal -->
+  <div id="adminLoginModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-[#3B185F] flex items-center gap-2">
+          <i class="fa-solid fa-lock"></i> เข้าสู่โหมดผู้ดูแลระบบ (Admin)
+        </h3>
+        <button id="closeAdminLoginBtn" class="text-gray-400 hover:text-gray-600 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <form id="adminLoginForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">รหัสผ่าน Admin</label>
+          <input id="adminPasswordInput" type="password" placeholder="กรอกรหัสผ่าน" required
+            class="w-full px-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#3B185F] text-white font-bold hover:bg-[#4e217d] transition">
+          ยืนยันเข้าโหมด Admin
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MAIN APPLICATION ================= -->
+  <div id="mainApp" class="hidden flex-1 flex-col max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 gap-4">
+
+    <!-- Top Header & Announcement Card -->
+    <div class="bg-white rounded-2xl shadow-sm border border-purple-100 p-4 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+        <div class="flex items-start gap-3 sm:gap-4 flex-1">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#3B185F] text-white flex items-center justify-center shrink-0 shadow-md">
+            <i class="fa-solid fa-file-signature text-xl sm:text-2xl"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h1 id="announceTitle" class="text-2xl sm:text-3xl font-extrabold text-[#3B185F] leading-tight tracking-tight break-words">
+              เรื่อง: ยกเลิกการใช้งานเครื่องตรวจจับโลหะแบบมือถือ (HHMD)
+            </h1>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs sm:text-sm text-gray-500">
+              <span><i class="fa-regular fa-calendar mr-1 text-[#3B185F]"></i> วันที่ประกาศ: <strong id="announceDate" class="text-gray-700">22/12/2026</strong></span>
+              <span><i class="fa-regular fa-building mr-1 text-[#3B185F]"></i> หน่วยงาน: <strong class="text-gray-700">XB-C1</strong></span>
+              <span id="currentUserBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-50 text-[#3B185F] font-semibold"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Topic Selector & Admin Controls -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 no-print">
+          <div class="flex items-center gap-2 bg-purple-50/70 border border-purple-200 rounded-xl px-3 py-2">
+            <i class="fa-solid fa-layer-group text-[#3B185F] text-sm"></i>
+            <span class="text-xs font-bold text-[#3B185F] whitespace-nowrap">รายการ:</span>
+            <select id="topicSelect" class="bg-transparent text-sm font-bold text-gray-800 outline-none max-w-[200px] sm:max-w-[240px] cursor-pointer"></select>
+            <button id="addTopicBtn" title="เพิ่มหัวข้อใหม่ (Admin)" class="hidden w-7 h-7 rounded-lg bg-[#3B185F] text-white hover:bg-[#4e217d] flex items-center justify-center text-xs transition shrink-0">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+          </div>
+          <button id="logoutBtn" class="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-600 text-sm font-semibold transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-right-from-bracket"></i> ออกจากระบบ
+          </button>
+        </div>
+      </div>
+
+      <!-- Announcement Content & PDF Button + Stats -->
+      <div class="mt-4 pt-4 border-t border-gray-100 grid grid-cols-1 lg:grid-cols-4 gap-4 items-stretch">
+        <div class="lg:col-span-3 bg-gray-50/80 rounded-xl p-4 border border-gray-200/80 flex flex-col justify-between gap-3">
+          <p id="announceContent" class="text-sm sm:text-base text-gray-700 whitespace-pre-line leading-relaxed">
+            มีผลตั้งแต่วันที่ 1 มกราคม 2570 เป็นต้นไป: ยกเลิกการใช้เครื่องตรวจจับโลหะแบบมือถือ (HHMD) ในการตรวจค้นบุคคล ตามข้อกำหนด กพท. ฉบับที่ 120 โดยใช้มาตรการทดแทนคือการตรวจค้นร่างกายบุคคลด้วยมือแบบเต็มรูปแบบ (Full Body Pat-Down)
+          </p>
+          <div id="mainPdfBtnWrap" class="hidden pt-2 border-t border-gray-200/70">
+            <a id="mainPdfLink" href="#" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm sm:text-base shadow-md transition">
+              <i class="fa-solid fa-file-pdf text-lg"></i>
+              <span>เปิดอ่านเอกสารแนบ (PDF)</span>
+              <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-90"></i>
+            </a>
+          </div>
+        </div>
+
+        <!-- Summary Progress Box -->
+        <div class="bg-purple-50/60 rounded-xl p-4 border border-purple-100 flex flex-col justify-center">
+          <div class="flex items-center justify-between text-xs font-semibold text-gray-600 mb-1">
+            <span>ความคืบหน้าการรับทราบ</span>
+            <span id="statPercent" class="text-[#3B185F] font-extrabold text-sm">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-purple-200/60 rounded-full overflow-hidden mb-3">
+            <div id="statBar" class="h-full bg-[#3B185F] rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-white rounded-lg p-1.5 border border-purple-100">
+              <div id="statTotal" class="text-base font-extrabold text-gray-800">58</div>
+              <div class="text-[10px] text-gray-500">ทั้งหมด</div>
+            </div>
+            <div class="bg-white rounded-lg p-1.5 border border-emerald-100">
+              <div id="statSigned" class="text-base font-extrabold text-emerald-600">0</div>
+              <div class="text-[10px] text-gray-500">รับทราบแล้ว</div>
+            </div>
+            <div class="bg-white rounded-lg p-1.5 border border-amber-100">
+              <div id="statPending" class="text-base font-extrabold text-amber-600">58</div>
+              <div class="text-[10px] text-gray-500">คงเหลือ</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Toolbar -->
+      <div id="adminToolbar" class="hidden mt-4 pt-3 border-t border-purple-100 flex flex-wrap items-center gap-2 no-print">
+        <span class="text-xs font-bold text-[#3B185F] bg-purple-100 px-2.5 py-1 rounded-lg mr-1">
+          <i class="fa-solid fa-shield-halved mr-1"></i>โหมด Admin
+        </span>
+        <button id="editContentBtn" class="px-3 py-1.5 rounded-lg bg-[#3B185F] hover:bg-[#4e217d] text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-pen-to-square"></i> แก้ไขเนื้อหา
+        </button>
+        <button id="exportCsvBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-file-csv"></i> ส่งออก CSV
+        </button>
+        <button id="printPdfBtn" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-print"></i> พิมพ์ / Export PDF
+        </button>
+        <button id="exportJsonBtn" class="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-800 text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> ส่งออก JSON
+        </button>
+        <label class="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer border border-gray-300">
+          <i class="fa-solid fa-upload"></i> นำเข้า JSON
+          <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="refreshAdminDataBtn" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-[#3B185F] border border-purple-200 text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate"></i> รีเฟรชข้อมูล
+        </button>
+        <span id="adminSigSummaryBadge" class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
+          ลายเซ็นในเครื่องนี้: 0
+        </span>
+        <button id="copyMissingBtn" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-user-clock"></i> คัดลอกรายชื่อตกหล่น
+        </button>
+        <button id="clearTopicSigsBtn" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-semibold transition flex items-center gap-1.5 ml-auto">
+          <i class="fa-solid fa-trash-can"></i> ล้างข้อมูลรายการนี้
+        </button>
+      </div>
+
+      <!-- ตารางสรุปความคืบหน้าแยกตามกะ (แสดงเฉพาะ Admin เพื่อตรวจความครบถ้วน) -->
+      <div id="adminShiftSummaryBox" class="hidden mt-3 pt-3 border-t border-purple-100 grid grid-cols-2 sm:grid-cols-5 gap-2 no-print"></div>
+    </div>
+
+    <!-- Filters & Search -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200/80 p-3 sm:p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between no-print">
+      <div class="flex flex-wrap items-center gap-1.5" id="shiftFilterBtns">
+        <button data-shift="ALL" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-[#3B185F] text-white transition">ทั้งหมด (58)</button>
+        <button data-shift="A" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT A</button>
+        <button data-shift="B" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT B</button>
+        <button data-shift="C" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT C</button>
+        <button data-shift="D" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT D</button>
+        <button data-shift="OFFICE" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">OFFICE</button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <select id="statusFilter" class="px-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-[#3B185F]">
+          <option value="ALL">สถานะ: ทั้งหมด</option>
+          <option value="PENDING">ยังไม่รับทราบ</option>
+          <option value="SIGNED">รับทราบแล้ว</option>
+        </select>
+        <div class="relative flex-1 sm:w-64">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+          <input id="searchInput" type="text" placeholder="ค้นหารหัส / ชื่อ / นามสกุล..."
+            class="w-full pl-8 pr-3 py-2 rounded-xl border border-gray-200 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-[#3B185F]" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Employee Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200/80 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-[#3B185F] text-white text-xs sm:text-sm">
+              <th class="py-3 px-3 sm:px-4 font-bold text-center w-12">#</th>
+              <th class="py-3 px-3 sm:px-4 font-bold">รหัสพนักงาน</th>
+              <th class="py-3 px-3 sm:px-4 font-bold">ชื่อ - นามสกุล</th>
+              <th class="py-3 px-3 sm:px-4 font-bold text-center">กะ (SHIFT)</th>
+              <th class="py-3 px-3 sm:px-4 font-bold text-center">ตำแหน่ง</th>
+              <th class="py-3 px-3 sm:px-4 font-bold text-center">ลายเซ็น / สถานะ</th>
+              <th class="py-3 px-3 sm:px-4 font-bold text-center no-print">วันที่รับทราบ</th>
+            </tr>
+          </thead>
+          <tbody id="employeeTableBody" class="divide-y divide-gray-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+      <div id="emptyState" class="hidden py-12 text-center text-gray-400">
+        <i class="fa-solid fa-folder-open text-4xl mb-2 opacity-40"></i>
+        <p class="text-sm">ไม่พบรายชื่อพนักงานที่ตรงกับเงื่อนไขการค้นหา</p>
+      </div>
+    </div>
+
+    <footer class="text-center text-xs text-gray-400 py-2 no-print">
+      ระบบรับทราบและลงลายมือชื่อพนักงาน XB-C1 &bull; รองรับการซิงค์ข้อมูลเรียลไทม์ข้ามอุปกรณ์ (พร้อมโหมดสำรองในเครื่อง)
+    </footer>
+  </div>
+
+  <!-- ================= SIGNING MODAL ================= -->
+  <div id="signModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden my-auto">
+      <!-- Modal Header -->
+      <div class="bg-[#3B185F] text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-extrabold flex items-center gap-2">
+            <i class="fa-solid fa-signature"></i> ลงลายมือชื่อรับทราบ
+          </h3>
+          <p id="signModalEmpInfo" class="text-purple-200 text-xs sm:text-sm mt-0.5"></p>
+        </div>
+        <button id="closeSignModalBtn" class="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition">
+          <i class="fa-solid fa-xmark text-xl"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Announcement & PDF Box (Prominent) -->
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4">
+          <div class="text-xs font-bold text-amber-800 flex items-center gap-1.5 mb-1">
+            <i class="fa-solid fa-bullhorn"></i> เรื่องที่ต้องรับทราบ:
+          </div>
+          <p id="signModalTopicTitle" class="text-sm sm:text-base font-extrabold text-amber-950 leading-snug"></p>
+
+          <!-- Prominent PDF Button -->
+          <div id="signModalPdfBox" class="hidden mt-3 pt-3 border-t border-amber-200">
+            <a id="signModalPdfLink" href="#" target="_blank" rel="noopener noreferrer"
+              class="w-full py-3.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base sm:text-lg shadow-lg border-2 border-sky-300 flex items-center justify-center gap-2.5 transition transform active:scale-[0.99]">
+              <i class="fa-solid fa-file-pdf text-2xl"></i>
+              <span>เปิดอ่านเอกสารก่อน คลิก! รับทราบ</span>
+              <i class="fa-solid fa-arrow-up-right-from-square text-sm"></i>
+            </a>
+            <p id="pdfWarningText" class="text-red-600 font-bold text-sm mt-2.5 flex items-center justify-center gap-1.5 text-center">
+              <i class="fa-solid fa-circle-exclamation"></i>
+              กรุณากดเปิดอ่านเอกสารแนบด้านบนก่อน จึงจะติ๊กรับทราบได้
+            </p>
+            <p id="pdfOpenedText" class="hidden text-emerald-700 font-bold text-sm mt-2.5 flex items-center justify-center gap-1.5 text-center">
+              <i class="fa-solid fa-circle-check"></i>
+              เปิดอ่านเอกสารแล้ว สามารถติ๊กรับทราบและเซ็นชื่อได้ด้านล่าง
+            </p>
+          </div>
+        </div>
+
+        <!-- Step 1: Verify Favorite Month -->
+        <div id="verifyStep" class="space-y-3">
+          <label class="block text-sm font-bold text-[#3B185F]">
+            กรอกรหัสผ่าน (3 ตัวอักษรภาษาอังกฤษของเดือนที่ชอบ)
+          </label>
+          <div class="flex gap-2">
+            <input id="monthPassInput" type="text" maxlength="3" placeholder="เช่น JAN, DEC"
+              class="flex-1 px-4 py-2.5 rounded-xl border-2 border-gray-300 focus:border-[#3B185F] outline-none uppercase font-bold tracking-widest text-center text-base" />
+            <button id="verifyMonthBtn" type="button" class="px-5 py-2.5 rounded-xl bg-[#3B185F] hover:bg-[#4e217d] text-white font-bold transition">
+              ตรวจสอบ
+            </button>
+          </div>
+          <p class="text-[11px] text-gray-400">* หากไม่เคยตั้งค่ารหัสมาก่อน ให้กรอก <strong>JAN</strong> หรือรหัส 3 ตัวอักษรที่แอดมินแจ้ง</p>
+        </div>
+
+        <!-- Step 2: Acknowledge & Draw Signature -->
+        <div id="signatureStep" class="hidden space-y-4">
+          <label id="ackCheckboxLabel" class="flex items-start gap-3 p-3 rounded-xl border-2 border-gray-200 bg-gray-50 cursor-pointer transition select-none">
+            <input id="ackCheckbox" type="checkbox" class="mt-0.5 w-5 h-5 rounded accent-[#3B185F] cursor-pointer" />
+            <span class="text-sm font-semibold text-gray-800 leading-snug">
+              ข้าพเจ้าได้อ่านและรับทราบรายละเอียดตามประกาศนี้ครบถ้วนแล้ว และตกลงที่จะปฏิบัติตามอย่างเคร่งครัด
+            </span>
+          </label>
+
+          <div id="canvasWrapper" class="space-y-2 opacity-50 pointer-events-none transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-gray-700">ลงลายมือชื่อในกรอบด้านล่าง:</span>
+              <button id="clearCanvasBtn" type="button" class="text-xs text-red-600 hover:underline font-semibold flex items-center gap-1">
+                <i class="fa-solid fa-eraser"></i> ล้างลายเซ็น
+              </button>
+            </div>
+            <div class="border-2 border-dashed border-gray-300 rounded-2xl bg-gray-50 overflow-hidden relative h-40">
+              <canvas id="signatureCanvas" class="w-full h-full signature-canvas"></canvas>
+              <span id="canvasHint" class="pointer-events-none absolute inset-0 flex items-center justify-center text-gray-300 text-sm font-semibold">
+                เซ็นชื่อที่นี่
+              </span>
+            </div>
+          </div>
+
+          <button id="saveSignatureBtn" type="button" disabled
+            class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-bold text-base shadow-md transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-check-circle"></i>
+            ยืนยันและบันทึกลายเซ็น
+          </button>
+        </div>
+
+        <!-- Step 3: Done Screen (Enter / Close) -->
+        <div id="doneStep" class="hidden text-center py-4 space-y-4">
+          <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-3xl">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <div>
+            <h4 class="text-lg font-extrabold text-gray-900">บันทึกลายเซ็นเรียบร้อยแล้ว</h4>
+            <p id="doneEmpText" class="text-sm text-gray-600 mt-1"></p>
+          </div>
+          <button id="doneEnterBtn" type="button"
+            class="w-full py-3.5 rounded-xl bg-[#3B185F] hover:bg-[#4e217d] text-white font-bold text-base shadow-lg transition flex items-center justify-center gap-2">
+            <span>Enter (เสร็จสิ้นและออกจากระบบ)</span>
+            <i class="fa-solid fa-arrow-right-to-bracket"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= EDIT CONTENT MODAL (ADMIN) ================= -->
+  <div id="editContentModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
+      <div class="bg-[#3B185F] text-white px-5 py-4 flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square"></i> แก้ไขเนื้อหาประกาศ (Admin)
+        </h3>
+        <button id="closeEditModalBtn" class="text-white/80 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+      <form id="editContentForm" class="p-5 space-y-4">
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">หัวข้อประกาศ</label>
+          <input id="editTitleInput" type="text" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">วันที่ประกาศ</label>
+          <input id="editDateInput" type="text" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-gray-700 mb-1">รายละเอียดเนื้อหา</label>
+          <textarea id="editBodyInput" rows="4" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-red-600 mb-1 flex items-center gap-1.5">
+            <i class="fa-solid fa-file-pdf"></i> ลิงก์เอกสารแนบ (PDF / Google Drive / OneDrive)
+          </label>
+          <input id="editPdfUrlInput" type="url" placeholder="วางลิงก์ที่นี่ เช่น https://drive.google.com/..."
+            class="w-full px-3.5 py-2.5 rounded-xl border-2 border-purple-300 focus:border-[#3B185F] outline-none text-sm" />
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+            <p class="text-[11px] text-gray-500">
+              หากเว้นว่างไว้ ปุ่มเปิดอ่านเอกสารแนบจะถูกซ่อนอัตโนมัติ (แนะนำตั้งสิทธิ์ไฟล์เป็น "ทุกคนที่มีลิงก์อ่านได้")
+            </p>
+            <button id="testPdfLinkBtn" type="button" class="text-[11px] font-bold text-sky-700 hover:underline">
+              <i class="fa-solid fa-up-right-from-square"></i> ทดสอบเปิดลิงก์
+            </button>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="cancelEditBtn" type="button" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-600 font-semibold text-sm hover:bg-gray-50">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-[#3B185F] text-white font-bold text-sm hover:bg-[#4e217d] shadow-md">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT ================= -->
+  <script>
+    // รายชื่อพนักงาน XB-C1 ทั้งหมด 58 ท่าน (อัปเดตชื่อ นามสกุล กะ ตำแหน่ง และเดือนที่ชอบ ตามเอกสารล่าสุด)
+    const EMPLOYEES = [
+      // SHIFT A (10 ท่าน)
+      { id: '31642', first: 'ภูริต', last: 'วชิรพร', shift: 'A', pos: 'SUPERVISOR', pass: 'MAR' },
+      { id: '31646', first: 'สำเริง', last: 'คงมี', shift: 'A', pos: 'SR.SUPERVISOR', pass: 'MAR' },
+      { id: '31648', first: 'ธนภูมิ', last: 'เพชรเขียว', shift: 'A', pos: 'SR.SUPERVISOR', pass: 'NOV' },
+      { id: '31771', first: 'สรชา', last: 'พานอะนันต์', shift: 'A', pos: 'SUPERVISOR', pass: 'JAN' },
+      { id: '33288', first: 'ประทีป', last: 'โคตรสม', shift: 'A', pos: 'SR.SUPERVISOR', pass: 'MAR' },
+      { id: '35114', first: 'สมใจ', last: 'พันธ์จำปี', shift: 'A', pos: 'SUPERVISOR', pass: 'NOV' },
+      { id: '35117', first: 'ศรีสุข', last: 'ขระเขื่อน', shift: 'A', pos: 'SUPERVISOR', pass: 'JUN' },
+      { id: '35134', first: 'อภิวุฒิ', last: 'สิงห์ทอง', shift: 'A', pos: 'SUPERVISOR', pass: 'NOV' },
+      { id: '35250', first: 'นครินทร์', last: 'นุนารัมย์', shift: 'A', pos: 'SUPERVISOR', pass: 'NOV' },
+      { id: '47296', first: 'ผลวัต', last: 'ปรีดาวิจิตรกุล', shift: 'A', pos: 'SUPERVISOR', pass: 'AUG' },
+      // SHIFT B (13 ท่าน)
+      { id: '29648', first: 'นรินทร์', last: 'จงศรี', shift: 'B', pos: 'SUPERVISOR', pass: 'OCT' },
+      { id: '29726', first: 'ฉัตรชัย', last: 'อยู่ศิลป์ชัย', shift: 'B', pos: 'SR.SUPERVISOR', pass: 'MAY' },
+      { id: '31634', first: 'เพียร', last: 'รากผักแว่น', shift: 'B', pos: 'SUPERVISOR', pass: 'NOV' },
+      { id: '31654', first: 'ฐาปนพงษ์', last: 'วงษ์กนก', shift: 'B', pos: 'SUPERVISOR', pass: 'APR' },
+      { id: '31747', first: 'สุชาติ', last: 'ช่องกลาง', shift: 'B', pos: 'SUPERVISOR', pass: 'NOV' },
+      { id: '31766', first: 'สราวุฒิ', last: 'ตุ้มเทียน', shift: 'B', pos: 'SR.SUPERVISOR', pass: 'FEB' },
+      { id: '33782', first: 'ยศพล', last: 'สระทองเปลี่ยน', shift: 'B', pos: 'SUPERVISOR', pass: 'MAR' },
+      { id: '33926', first: 'ภราดร', last: 'กรานเลิศ', shift: 'B', pos: 'SUPERVISOR', pass: 'SEP' },
+      { id: '35100', first: 'นาวี', last: 'ทากะโทก', shift: 'B', pos: 'SUPERVISOR', pass: 'JUL' },
+      { id: '35120', first: 'ชาตรี', last: 'ชูประเก', shift: 'B', pos: 'SUPERVISOR', pass: 'NOV' },
+      { id: '35189', first: 'มานพ', last: 'ภู่คำจันทร์', shift: 'B', pos: 'SR.SUPERVISOR', pass: 'MAY' },
+      { id: '36661', first: 'พิเชฐธางกูร', last: 'เกษสำลี', shift: 'B', pos: 'SUPERVISOR', pass: 'JUL' },
+      { id: '49193', first: 'ประจักษ์', last: 'ประจักษ์', shift: 'B', pos: 'SUPERVISOR', pass: 'MAY' },
+      // SHIFT C (12 ท่าน)
+      { id: '28870', first: 'วน', last: 'วงศ์ประสิทธิ์', shift: 'C', pos: 'SR.SUPERVISOR', pass: 'APR' },
+      { id: '29591', first: 'กิตติ', last: 'พจน์สุวรรณ์', shift: 'C', pos: 'SR.SUPERVISOR', pass: 'FEB' },
+      { id: '31637', first: 'ทองใส', last: 'ประชุมรักษ์', shift: 'C', pos: 'SUPERVISOR', pass: 'DEC' },
+      { id: '31641', first: 'นิวัฒน์', last: 'คล้ายอิ่ม', shift: 'C', pos: 'SUPERVISOR', pass: 'JAN' },
+      { id: '31664', first: 'ประพันธ์', last: 'นางาม', shift: 'C', pos: 'SUPERVISOR', pass: 'OCT' },
+      { id: '31708', first: 'ดิเรก', last: 'ฉัตร์จันทร์', shift: 'C', pos: 'SUPERVISOR', pass: 'JUN' },
+      { id: '31773', first: 'อธิก', last: 'ไชยศิลา', shift: 'C', pos: 'SUPERVISOR', pass: 'JUN' },
+      { id: '33762', first: 'สิทธิเดช', last: 'โคแจ่มสุวรรณ์', shift: 'C', pos: 'SUPERVISOR', pass: 'MAY' },
+      { id: '35104', first: 'พิเชษฐ์', last: 'กลิ่นจันทร์', shift: 'C', pos: 'SUPERVISOR', pass: 'JAN' },
+      { id: '35192', first: 'พงษ์เทพ', last: 'พรหมศรี', shift: 'C', pos: 'SUPERVISOR', pass: 'JAN' },
+      { id: '35209', first: 'สมบูรณ์', last: 'สิทธิราช', shift: 'C', pos: 'SUPERVISOR', pass: 'JUN' },
+      { id: '35353', first: 'วิเชียร', last: 'วรรณวิจิตร', shift: 'C', pos: 'SUPERVISOR', pass: 'JUN' },
+      // SHIFT D (14 ท่าน)
+      { id: '29361', first: 'ปวีณ', last: 'เกศทับทิม', shift: 'D', pos: 'SR.SUPERVISOR', pass: 'FEB' },
+      { id: '29366', first: 'รัชภูมิ', last: 'แก้วโภคา', shift: 'D', pos: 'SR.SUPERVISOR', pass: 'AUG' },
+      { id: '29746', first: 'อุทัย', last: 'ยึดพวก', shift: 'D', pos: 'SUPERVISOR', pass: 'AUG' },
+      { id: '31495', first: 'ชาญสิทธิ์', last: 'โยนส์', shift: 'D', pos: 'SUPERVISOR', pass: 'MAR' },
+      { id: '31714', first: 'ธวัชชัย', last: 'สว่างโรจน์', shift: 'D', pos: 'SUPERVISOR', pass: 'JUN' },
+      { id: '31813', first: 'มนูญ', last: 'เจริญผล', shift: 'D', pos: 'SUPERVISOR', pass: 'MAY' },
+      { id: '31966', first: 'อนุศักดิ์', last: 'ประกอบการ', shift: 'D', pos: 'SUPERVISOR', pass: 'JUL' },
+      { id: '32870', first: 'อนุชิต', last: 'เกียรติจินดารัตน์', shift: 'D', pos: 'SR.SUPERVISOR', pass: 'APR' },
+      { id: '33765', first: 'เกรียงไกววัล', last: 'สามาอาพัฒน์', shift: 'D', pos: 'SUPERVISOR', pass: 'MAR' },
+      { id: '33771', first: 'ทศพล', last: 'หลำใจซื่อ', shift: 'D', pos: 'SUPERVISOR', pass: 'AUG' },
+      { id: '33785', first: 'สังคม', last: 'แห่กาฬสินธุ์', shift: 'D', pos: 'SUPERVISOR', pass: 'OCT' },
+      { id: '35178', first: 'วินิต', last: 'เอกขำ', shift: 'D', pos: 'SUPERVISOR', pass: 'SEP' },
+      { id: '35223', first: 'สมคิด', last: 'งามเจริญ', shift: 'D', pos: 'SUPERVISOR', pass: 'JUN' },
+      { id: '36667', first: 'วิสูตร', last: 'กลิ่นธรรม', shift: 'D', pos: 'SUPERVISOR', pass: 'MAY' },
+      // SHIFT OFFICE (9 ท่าน)
+      { id: '22241', first: 'กรรณิการ์', last: 'ภาวิจิตร', shift: 'OFFICE', pos: 'SUPERVISOR', pass: 'FEB' },
+      { id: '26226', first: 'เพ็ญวดี', last: 'โชติพินทุ', shift: 'OFFICE', pos: 'SUPERVISOR', pass: 'JAN' },
+      { id: '28099', first: 'จุฑารัตน์', last: 'มยุรลีลา', shift: 'OFFICE', pos: 'SR.SUPERVISOR', pass: 'DEC' },
+      { id: '30549', first: 'ชนัฏฐา', last: 'สุขจันทรา', shift: 'OFFICE', pos: 'SUPERVISOR', pass: 'OCT' },
+      { id: '31514', first: 'พิเชษฐ์', last: 'ณ พัทลุง', shift: 'OFFICE', pos: 'SR.SUPERVISOR', pass: 'APR' },
+      { id: '38952', first: 'ปฐมพร', last: 'มะเดชะ', shift: 'OFFICE', pos: 'Team Lead', pass: 'NOV' },
+      { id: '39027', first: 'อลงกรณ์', last: 'ศรีสนธิ์', shift: 'OFFICE', pos: 'SUPERVISOR', pass: 'SEP' },
+      { id: '51266', first: 'สรัณกร', last: 'ศุภวงศ์', shift: 'OFFICE', pos: 'SUPERVISOR', pass: 'SEP' },
+      { id: '51267', first: 'ชญาภา', last: 'ลักษณ์โสภา', shift: 'OFFICE', pos: 'SUPERVISOR', pass: 'JAN' }
+    ];
+
+    const STORAGE_KEY = 'xb_c1_esig_data_v2';
+    const ADMIN_PIN = '1098';
+    const CLOUD_SYNC_STORAGE_KEY = 'xb_c1_cloud_config_v1';
+
+    const DEFAULT_STATE = {
+      activeTopicId: 't1',
+      topics: [
+        {
+          id: 't1',
+          title: 'เรื่อง: ยกเลิกการใช้งานเครื่องตรวจจับโลหะแบบมือถือ (HHMD)',
+          date: '22/12/2026',
+          content: 'มีผลตั้งแต่วันที่ 1 มกราคม 2570 เป็นต้นไป\n• ยกเลิกการใช้งาน HHMD (Hand-Held Metal Detectors) ในการตรวจค้นบุคคล ตามข้อกำหนด กพท. ฉบับที่ 120\n• มาตรการทดแทน: Full Body Pat-Down ให้เจ้าหน้าที่ตรวจค้นร่างกายบุคคลด้วยมือแบบเต็มรูปแบบ\n• อ้างอิง: ข้อกำหนด กพท. ฉบับที่ 120 (Issued By DX-1 | Tel: (66)2137-4044 | bkkdx1@thaiairways.com)\nขอความร่วมมือพนักงานและผู้เกี่ยวข้องทุกท่านปฏิบัติตามมาตรการรักษาความปลอดภัยอย่างเคร่งครัด',
+          pdfUrl: 'https://drive.google.com/file/d/1QPdnCoaYr-QcDyRHy2kMJF1u6s_-dVWZ/view?usp=drive_link'
+        }
+      ],
+      signatures: {}, // { [topicId]: { [empId]: { sigData, timestamp } } }
+      passcodes: {}   // { [empId]: 'JAN' }
+    };
+
+    let state = loadState();
+    let currentUser = null; // { id, name, shift, isAdmin }
+    let selectedShift = 'ALL';
+    let signingEmp = null;
+    let hasOpenedPdf = false;
+    let isDrawing = false;
+    let hasDrawn = false;
+    let idleTimer = null;
+    let completedEmpName = '';
+    let cloudConfig = loadCloudConfig();
+    let cloudPollTimer = null;
+    let isCloudSyncing = false;
+
+    function loadCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_SYNC_STORAGE_KEY);
+        if (!raw) return { endpointUrl: '', roomId: 'xb-c1-main', lastSync: '' };
+        const parsed = JSON.parse(raw);
+        return {
+          endpointUrl: (parsed.endpointUrl || '').trim(),
+          roomId: (parsed.roomId || 'xb-c1-main').trim() || 'xb-c1-main',
+          lastSync: parsed.lastSync || ''
+        };
+      } catch (e) {
+        return { endpointUrl: '', roomId: 'xb-c1-main', lastSync: '' };
+      }
+    }
+
+    function saveCloudConfig(cfg) {
+      cloudConfig = {
+        endpointUrl: (cfg.endpointUrl || '').trim(),
+        roomId: (cfg.roomId || 'xb-c1-main').trim() || 'xb-c1-main',
+        lastSync: cfg.lastSync || cloudConfig.lastSync || ''
+      };
+      try {
+        localStorage.setItem(CLOUD_SYNC_STORAGE_KEY, JSON.stringify(cloudConfig));
+      } catch (e) {
+        // ignore storage quota errors
+      }
+    }
+
+    function mergeStateData(baseState, incomingData) {
+      if (!incomingData || typeof incomingData !== 'object') return baseState;
+      const mergedTopics = Array.isArray(incomingData.topics) && incomingData.topics.length
+        ? incomingData.topics
+        : baseState.topics;
+      const mergedSigs = JSON.parse(JSON.stringify(baseState.signatures || {}));
+      if (incomingData.signatures && typeof incomingData.signatures === 'object') {
+        Object.keys(incomingData.signatures).forEach(topicId => {
+          mergedSigs[topicId] = Object.assign(
+            {},
+            mergedSigs[topicId] || {},
+            incomingData.signatures[topicId] || {}
+          );
+        });
+      }
+      const mergedPass = Object.assign({}, baseState.passcodes || {}, incomingData.passcodes || {});
+      return {
+        activeTopicId: incomingData.activeTopicId || baseState.activeTopicId || mergedTopics[0].id,
+        topics: mergedTopics,
+        signatures: mergedSigs,
+        passcodes: mergedPass
+      };
+    }
+
+    function updateCloudStatusBadge(statusText, tone = 'neutral') {
+      const badge = document.getElementById('adminSigSummaryBadge');
+      if (!badge || !currentUser || !currentUser.isAdmin) return;
+      const topic = getActiveTopic();
+      const sigMap = state.signatures[topic.id] || {};
+      const scopedEmployees = EMPLOYEES;
+      const signedCount = scopedEmployees.filter(e => !!sigMap[e.id]).length;
+      const totalAllTopics = Object.values(state.signatures || {}).reduce(
+        (acc, map) => acc + Object.keys(map || {}).length,
+        0
+      );
+      const syncLabel = cloudConfig.endpointUrl ? ` • ${statusText}` : ' • โหมดเครื่องเดียว (ยังไม่เชื่อม Cloud)';
+      badge.textContent = `ลายเซ็น: หัวข้อนี้ ${signedCount} / รวม ${totalAllTopics}${syncLabel}`;
+      badge.className = tone === 'ok'
+        ? 'px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold'
+        : tone === 'warn'
+          ? 'px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold'
+          : 'px-2.5 py-1.5 rounded-lg bg-purple-50 text-[#3B185F] border border-purple-200 text-xs font-bold';
+    }
+
+    async function pullFromCloud(silent = true) {
+      if (!cloudConfig.endpointUrl || isCloudSyncing) return;
+      isCloudSyncing = true;
+      try {
+        const sep = cloudConfig.endpointUrl.includes('?') ? '&' : '?';
+        const url = `${cloudConfig.endpointUrl}${sep}room=${encodeURIComponent(cloudConfig.roomId)}&_t=${Date.now()}`;
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const payload = await res.json();
+        const remoteState = payload && payload.state ? payload.state : payload;
+        if (remoteState && remoteState.topics) {
+          const prevJson = JSON.stringify(state);
+          state = mergeStateData(state, remoteState);
+          saveState();
+          cloudConfig.lastSync = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          saveCloudConfig(cloudConfig);
+          if (JSON.stringify(state) !== prevJson || !silent) {
+            renderAll();
+          }
+          updateCloudStatusBadge(`ซิงค์แล้ว ${cloudConfig.lastSync}`, 'ok');
+          if (!silent) showToast('ดึงข้อมูลเรียลไทม์จากส่วนกลางสำเร็จ', 'success');
+        }
+      } catch (err) {
+        updateCloudStatusBadge('ซิงค์ไม่สำเร็จ (ใช้ข้อมูลในเครื่อง)', 'warn');
+        if (!silent) showToast('เชื่อมต่อระบบซิงค์เรียลไทม์ไม่ได้ จะใช้ข้อมูลในเครื่องแทน', 'warning');
+      } finally {
+        isCloudSyncing = false;
+      }
+    }
+
+    async function pushToCloud(silent = true) {
+      if (!cloudConfig.endpointUrl) return;
+      try {
+        const res = await fetch(cloudConfig.endpointUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            roomId: cloudConfig.roomId,
+            updatedAt: new Date().toISOString(),
+            state
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        cloudConfig.lastSync = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        saveCloudConfig(cloudConfig);
+        updateCloudStatusBadge(`อัปเดตแล้ว ${cloudConfig.lastSync}`, 'ok');
+        if (!silent) showToast('ส่งข้อมูลขึ้นระบบเรียลไทม์เรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        updateCloudStatusBadge('ส่งขึ้น Cloud ไม่สำเร็จ (เก็บในเครื่องแล้ว)', 'warn');
+        if (!silent) showToast('ส่งข้อมูลขึ้นระบบกลางไม่สำเร็จ แต่บันทึกในเครื่องแล้ว', 'warning');
+      }
+    }
+
+    function startRealtimePolling() {
+      stopRealtimePolling();
+      if (!cloudConfig.endpointUrl) return;
+      pullFromCloud(true);
+      cloudPollTimer = setInterval(() => {
+        pullFromCloud(true);
+      }, 6000);
+    }
+
+    function stopRealtimePolling() {
+      if (cloudPollTimer) {
+        clearInterval(cloudPollTimer);
+        cloudPollTimer = null;
+      }
+    }
+
+    function openCloudConfigModal() {
+      const existing = document.getElementById('cloudConfigModal');
+      if (existing) existing.remove();
+      const modal = document.createElement('div');
+      modal.id = 'cloudConfigModal';
+      modal.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4';
+      modal.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
+          <div class="bg-[#3B185F] text-white px-5 py-4 flex items-center justify-between">
+            <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
+              <i class="fa-solid fa-cloud-bolt"></i> ตั้งค่าซิงค์เรียลไทม์ (มือถือ ↔ Admin)
+            </h3>
+            <button id="closeCloudModalBtn" class="text-white/80 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+          </div>
+          <div class="p-5 space-y-4 text-sm">
+            <p class="text-gray-600 leading-relaxed">
+              ใส่ <strong>Endpoint URL</strong> ของระบบรับ-ส่งข้อมูลกลาง (เช่น Web App API ที่รองรับ GET/POST JSON) เพื่อให้พนักงานเซ็นบนมือถือแล้ว <strong>Admin เห็นทันทีแบบเรียลไทม์</strong>
+            </p>
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">Endpoint URL (HTTPS)</label>
+              <input id="cloudEndpointInput" type="url" value="${cloudConfig.endpointUrl}" placeholder="https://script.google.com/macros/s/.../exec"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-gray-700 mb-1">รหัสห้อง/หน่วยงาน (Room ID)</label>
+              <input id="cloudRoomInput" type="text" value="${cloudConfig.roomId}" placeholder="xb-c1-main"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none" />
+            </div>
+            <div class="flex flex-wrap justify-between gap-2 pt-2">
+              <button id="testPullCloudBtn" type="button" class="px-3.5 py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 font-semibold hover:bg-sky-100">
+                ทดสอบดึงข้อมูล
+              </button>
+              <div class="flex gap-2">
+                <button id="cancelCloudBtn" type="button" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50">ยกเลิก</button>
+                <button id="saveCloudBtn" type="button" class="px-5 py-2 rounded-xl bg-[#3B185F] text-white font-bold hover:bg-[#4e217d]">บันทึกและเปิดซิงค์</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      document.getElementById('closeCloudModalBtn').onclick = () => modal.remove();
+      document.getElementById('cancelCloudBtn').onclick = () => modal.remove();
+      document.getElementById('testPullCloudBtn').onclick = async () => {
+        saveCloudConfig({
+          endpointUrl: document.getElementById('cloudEndpointInput').value,
+          roomId: document.getElementById('cloudRoomInput').value
+        });
+        await pullFromCloud(false);
+      };
+      document.getElementById('saveCloudBtn').onclick = async () => {
+        saveCloudConfig({
+          endpointUrl: document.getElementById('cloudEndpointInput').value,
+          roomId: document.getElementById('cloudRoomInput').value
+        });
+        modal.remove();
+        startRealtimePolling();
+        await pushToCloud(false);
+      };
+    }
+
+    function updateAckLockState() {
+      const topic = getActiveTopic();
+      const hasPdf = !!(topic && topic.pdfUrl && topic.pdfUrl.trim());
+      const ackCheckbox = document.getElementById('ackCheckbox');
+      const ackLabel = document.getElementById('ackCheckboxLabel');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+      const saveBtn = document.getElementById('saveSignatureBtn');
+      const pdfWarn = document.getElementById('pdfWarningText');
+      const pdfDone = document.getElementById('pdfOpenedText');
+
+      if (!ackCheckbox || !canvasWrapper || !saveBtn) return;
+
+      const canAck = !hasPdf || hasOpenedPdf;
+      ackCheckbox.disabled = !canAck;
+      if (!canAck) {
+        ackCheckbox.checked = false;
+      }
+      if (ackLabel) {
+        ackLabel.classList.toggle('opacity-50', !canAck);
+      }
+      if (pdfWarn && pdfDone && hasPdf) {
+        pdfWarn.classList.toggle('hidden', hasOpenedPdf);
+        pdfDone.classList.toggle('hidden', !hasOpenedPdf);
+      }
+
+      const canDraw = ackCheckbox.checked && canAck;
+      canvasWrapper.classList.toggle('opacity-50', !canDraw);
+      canvasWrapper.classList.toggle('pointer-events-none', !canDraw);
+      saveBtn.disabled = !(canDraw && hasDrawn);
+    }
+
+    function renderLoginAnnouncement() {
+      const topic = getActiveTopic();
+      const titleEl = document.getElementById('loginAnnounceTitle');
+      const contentEl = document.getElementById('loginAnnounceContent');
+      if (titleEl && contentEl && topic) {
+        titleEl.textContent = topic.title;
+        contentEl.textContent = 'ยกเลิกการใช้งานเครื่องตรวจจับโลหะแบบมือถือ (HHMD)';
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        if (!parsed.topics || !parsed.topics.length) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        return {
+          activeTopicId: parsed.activeTopicId || DEFAULT_STATE.activeTopicId,
+          topics: parsed.topics,
+          signatures: parsed.signatures && typeof parsed.signatures === 'object' ? parsed.signatures : {},
+          passcodes: parsed.passcodes && typeof parsed.passcodes === 'object' ? parsed.passcodes : {}
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (cloudConfig.endpointUrl) {
+          pushToCloud(true);
+        }
+      } catch (e) {
+        showToast('ไม่สามารถบันทึกข้อมูลลงเครื่องได้ พื้นที่จัดเก็บอาจเต็ม', 'error');
+      }
+    }
+
+    function getActiveTopic() {
+      return state.topics.find(t => t.id === state.activeTopicId) || state.topics[0];
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-[#3B185F] text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-xmark',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm font-semibold pointer-events-auto transition-all`;
+      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function showConfirm(title, message, onOk) {
+      const modal = document.getElementById('confirmModal');
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+      document.getElementById('confirmCancelBtn').onclick = cleanup;
+      document.getElementById('confirmOkBtn').onclick = () => {
+        cleanup();
+        onOk();
+      };
+    }
+
+    function resetIdleTimer() {
+      if (!currentUser || currentUser.isAdmin) return;
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        showToast('หมดเวลาการใช้งาน (3 นาที) ระบบจะออกจากระบบอัตโนมัติ', 'warning');
+        logout();
+      }, 3 * 60 * 1000);
+    }
+
+    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
+      window.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
+
+    function loginAsEmployee(empId, monthPass) {
+      const emp = EMPLOYEES.find(e => e.id === empId.trim());
+      if (!emp) {
+        showToast(`ไม่พบรหัสพนักงาน "${empId}" ในระบบ XB-C1`, 'error');
+        return;
+      }
+      const inputPass = (monthPass || '').trim().toUpperCase();
+      if (inputPass.length !== 3) {
+        showToast('กรุณากรอกรหัสเดือนที่ชอบ 3 ตัวอักษรภาษาอังกฤษ เช่น JAN', 'warning');
+        return;
+      }
+      const expectedPass = (state.passcodes[emp.id] || emp.pass || '').toUpperCase();
+      if (expectedPass && expectedPass !== inputPass) {
+        showToast('รหัสพนักงานหรือเดือนที่ชอบไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
+        return;
+      }
+      currentUser = { id: emp.id, name: `${emp.first} ${emp.last}`, shift: emp.shift, isAdmin: false };
+      selectedShift = emp.shift;
+      enterMainApp();
+      showToast(`ยินดีต้อนรับ คุณ${emp.first} ${emp.last} (SHIFT ${emp.shift})`, 'success');
+    }
+
+    function loginAsAdmin(pin) {
+      if (pin !== ADMIN_PIN) {
+        showToast('รหัสผ่าน Admin ไม่ถูกต้อง', 'error');
+        return;
+      }
+      // โหลดข้อมูลล่าสุดจาก localStorage เผื่อพนักงานเพิ่งเซ็นในแท็บ/เครื่องเดียวกัน
+      state = loadState();
+      currentUser = { id: 'ADMIN', name: 'ผู้ดูแลระบบ (Admin)', shift: 'ALL', isAdmin: true };
+      selectedShift = 'ALL';
+      document.getElementById('statusFilter').value = 'ALL';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('adminLoginModal').classList.add('hidden');
+      document.getElementById('adminLoginModal').classList.remove('flex');
+      document.getElementById('adminPasswordInput').value = '';
+      enterMainApp();
+      const topic = getActiveTopic();
+      const sigCount = Object.keys(state.signatures[topic.id] || {}).length;
+      showToast(`เข้าสู่โหมด Admin แล้ว (พบลายเซ็นในหัวข้อนี้ ${sigCount} คน)`, 'success');
+    }
+
+    function enterMainApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      document.getElementById('mainApp').classList.add('flex');
+
+      const badge = document.getElementById('currentUserBadge');
+      badge.innerHTML = currentUser.isAdmin
+        ? `<i class="fa-solid fa-shield-halved"></i> Admin`
+        : `<i class="fa-solid fa-user"></i> ${currentUser.id} - ${currentUser.name.split(' ')[0]} (SHIFT ${currentUser.shift})`;
+
+      document.getElementById('adminToolbar').classList.toggle('hidden', !currentUser.isAdmin);
+      document.getElementById('adminShiftSummaryBox').classList.toggle('hidden', !currentUser.isAdmin);
+      document.getElementById('addTopicBtn').classList.toggle('hidden', !currentUser.isAdmin);
+
+      // แสดงปุ่มกรองกะเฉพาะ Admin ส่วนพนักงานทั่วไปให้แสดงเป็นป้ายชื่อกลุ่มตัวเอง
+      const shiftBtns = document.getElementById('shiftFilterBtns');
+      if (currentUser.isAdmin) {
+        shiftBtns.innerHTML = `
+          <button data-shift="ALL" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-[#3B185F] text-white transition">ทั้งหมด (58)</button>
+          <button data-shift="A" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT A</button>
+          <button data-shift="B" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT B</button>
+          <button data-shift="C" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT C</button>
+          <button data-shift="D" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT D</button>
+          <button data-shift="OFFICE" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">OFFICE</button>
+        `;
+        bindShiftFilterEvents();
+      } else {
+        shiftBtns.innerHTML = `
+          <span class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#3B185F] text-white flex items-center gap-1.5">
+            <i class="fa-solid fa-users"></i> กลุ่มของคุณ: SHIFT ${currentUser.shift}
+          </span>
+        `;
+      }
+
+      renderAll();
+      resetIdleTimer();
+
+      // พนักงานเมื่อเข้าสู่ระบบแล้ว เปิดหน้าต่างอ่านและเซ็นชื่อของตนเองทันที (ไม่ต้องไถหา)
+      if (!currentUser.isAdmin) {
+        const existingSig = (state.signatures[getActiveTopic().id] || {})[currentUser.id];
+        if (!existingSig) {
+          openSignModal(currentUser.id, true);
+        } else {
+          showToast('คุณได้ลงนามรับทราบรายการนี้เรียบร้อยแล้ว', 'success');
+        }
+      }
+    }
+
+    function logout() {
+      clearTimeout(idleTimer);
+      currentUser = null;
+      document.getElementById('loginEmpId').value = '';
+      document.getElementById('loginMonthPass').value = '';
+      document.getElementById('loginStep2').classList.add('hidden');
+      document.getElementById('loginStep1').classList.remove('hidden');
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('flex');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      renderLoginAnnouncement();
+    }
+
+    function renderAll() {
+      const topic = getActiveTopic();
+      document.getElementById('announceTitle').textContent = topic.title;
+      document.getElementById('announceDate').textContent = topic.date;
+      document.getElementById('announceContent').textContent = topic.content;
+
+      const pdfWrap = document.getElementById('mainPdfBtnWrap');
+      const pdfLink = document.getElementById('mainPdfLink');
+      if (topic.pdfUrl && topic.pdfUrl.trim()) {
+        pdfWrap.classList.remove('hidden');
+        pdfLink.href = topic.pdfUrl.trim();
+      } else {
+        pdfWrap.classList.add('hidden');
+      }
+
+      // Topic select dropdown
+      const sel = document.getElementById('topicSelect');
+      sel.innerHTML = '';
+      state.topics.forEach((t, idx) => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = `${idx + 1}. ${t.title.replace(/^เรื่อง:\s*/, '')}`;
+        if (t.id === state.activeTopicId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      // Stats (คำนวณตามสิทธิ์: Admin เห็นรวม 58 คน, พนักงานเห็นเฉพาะกลุ่มตนเอง)
+      const sigMap = state.signatures[topic.id] || {};
+      const scopedEmployees = (!currentUser || currentUser.isAdmin)
+        ? EMPLOYEES
+        : EMPLOYEES.filter(e => e.shift === currentUser.shift);
+      const signedCount = scopedEmployees.filter(e => !!sigMap[e.id]).length;
+      const total = scopedEmployees.length;
+      const pending = total - signedCount;
+      const pct = total > 0 ? Math.round((signedCount / total) * 100) : 0;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statSigned').textContent = signedCount;
+      document.getElementById('statPending').textContent = pending;
+      document.getElementById('statPercent').textContent = `${pct}%`;
+      document.getElementById('statBar').style.width = `${pct}%`;
+
+      // สรุปลำดับลายเซ็นทุกหัวข้อในเครื่องนี้ (ช่วยเช็กตอนเข้า Admin บน PC)
+      const summaryBadge = document.getElementById('adminSigSummaryBadge');
+      if (summaryBadge) {
+        const totalAllTopics = Object.values(state.signatures || {}).reduce(
+          (acc, map) => acc + Object.keys(map || {}).length,
+          0
+        );
+        summaryBadge.textContent = `ลายเซ็นในเครื่องนี้: หัวข้อนี้ ${signedCount} / รวมทุกหัวข้อ ${totalAllTopics}`;
+      }
+
+      renderAdminShiftSummary(sigMap);
+      renderLoginAnnouncement();
+      renderTable();
+      if (currentUser && currentUser.isAdmin) {
+        updateCloudStatusBadge(cloudConfig.lastSync ? `ซิงค์แล้ว ${cloudConfig.lastSync}` : 'พร้อมซิงค์', cloudConfig.endpointUrl ? 'ok' : 'neutral');
+      }
+    }
+
+    function renderAdminShiftSummary(sigMap) {
+      const box = document.getElementById('adminShiftSummaryBox');
+      if (!box || !currentUser || !currentUser.isAdmin) return;
+      const shifts = ['A', 'B', 'C', 'D', 'OFFICE'];
+      box.innerHTML = shifts.map(sh => {
+        const list = EMPLOYEES.filter(e => e.shift === sh);
+        const done = list.filter(e => !!sigMap[e.id]).length;
+        const complete = done === list.length && list.length > 0;
+        return `
+          <div class="rounded-xl border ${complete ? 'border-emerald-200 bg-emerald-50/70' : 'border-purple-100 bg-purple-50/40'} px-3 py-2 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] font-bold text-[#3B185F]">SHIFT ${sh}</div>
+              <div class="text-xs font-extrabold ${complete ? 'text-emerald-700' : 'text-gray-800'}">${done} / ${list.length}</div>
+            </div>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${complete ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'}">
+              ${complete ? 'ครบ' : 'ขาด ' + (list.length - done)}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('employeeTableBody');
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('statusFilter').value;
+      const topic = getActiveTopic();
+      const sigMap = state.signatures[topic.id] || {};
+
+      const filtered = EMPLOYEES.filter(emp => {
+        if (currentUser && !currentUser.isAdmin && emp.shift !== currentUser.shift) return false;
+        if (selectedShift !== 'ALL' && emp.shift !== selectedShift) return false;
+        const isSigned = !!sigMap[emp.id];
+        if (statusFilter === 'SIGNED' && !isSigned) return false;
+        if (statusFilter === 'PENDING' && isSigned) return false;
+        if (search) {
+          const hay = `${emp.id} ${emp.first} ${emp.last} ${emp.shift} ${emp.pos}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      tbody.innerHTML = '';
+      document.getElementById('emptyState').classList.toggle('hidden', filtered.length > 0);
+
+      filtered.forEach((emp, i) => {
+        const sig = sigMap[emp.id];
+        const isMe = currentUser && (currentUser.isAdmin || currentUser.id === emp.id);
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-purple-50/40 transition print-break';
+        tr.innerHTML = `
+          <td class="py-3 px-3 sm:px-4 text-center text-gray-400 font-medium">${i + 1}</td>
+          <td class="py-3 px-3 sm:px-4 font-bold text-[#3B185F]">${emp.id}</td>
+          <td class="py-3 px-3 sm:px-4 font-semibold text-gray-800">${currentUser && currentUser.isAdmin ? emp.first + ' ' + emp.last : emp.first}</td>
+          <td class="py-3 px-3 sm:px-4 text-center">
+            <span class="px-2 py-0.5 rounded-lg bg-purple-50 text-[#3B185F] font-bold text-[11px]">${emp.shift}</span>
+          </td>
+          <td class="py-3 px-3 sm:px-4 text-center">
+            <span class="px-2 py-0.5 rounded-lg ${emp.pos === 'SR.SUPERVISOR' ? 'bg-purple-100 text-purple-800' : emp.pos === 'SUPERVISOR' ? 'bg-amber-100 text-amber-800' : 'bg-blue-50 text-blue-700'} font-bold text-[11px]">${emp.pos}</span>
+          </td>
+          <td class="py-3 px-3 sm:px-4 text-center">
+            ${sig
+              ? `<div class="flex flex-col items-center">
+                   <img src="${sig.sigData}" alt="ลายเซ็น" class="h-8 max-w-[100px] object-contain border border-gray-100 rounded bg-white" />
+                   <span class="text-[10px] text-emerald-600 font-bold mt-0.5"><i class="fa-solid fa-check-circle"></i> รับทราบแล้ว</span>
+                 </div>`
+              : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 font-semibold text-[11px]"><i class="fa-regular fa-clock"></i> รอรับทราบ</span>`
+            }
+          </td>
+          <td class="py-3 px-3 sm:px-4 text-center no-print">
+            ${sig
+              ? `<div class="flex flex-col items-center gap-1">
+                   <span class="text-xs font-semibold text-gray-700">${sig.timestamp}</span>
+                   ${currentUser.isAdmin ? `<button onclick="removeSignature('${emp.id}')" class="px-2 py-0.5 rounded bg-red-50 text-red-600 hover:bg-red-100 text-[10px] font-semibold transition">ลบลายเซ็น</button>` : ''}
+                 </div>`
+              : (isMe
+                  ? `<button onclick="openSignModal('${emp.id}')" class="px-3 py-1.5 rounded-xl bg-[#3B185F] hover:bg-[#4e217d] text-white text-xs font-bold shadow-sm transition whitespace-nowrap">
+                       <i class="fa-solid fa-pen-nib mr-1"></i>คลิกเซ็น
+                     </button>`
+                  : `<span class="text-gray-300 text-xs">-</span>`)
+            }
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ---- Signing Modal & PDF Gate ----
+    function openSignModal(empId, skipMonthVerify = false) {
+      const emp = EMPLOYEES.find(e => e.id === empId);
+      if (!emp) return;
+      signingEmp = emp;
+      const topic = getActiveTopic();
+      const hasPdf = !!(topic.pdfUrl && topic.pdfUrl.trim());
+      hasOpenedPdf = !hasPdf;
+
+      document.getElementById('signModalEmpInfo').textContent = `รหัส ${emp.id} | ${currentUser && currentUser.isAdmin ? emp.first + ' ' + emp.last : emp.first} (${emp.shift} - ${emp.pos})`;
+      document.getElementById('signModalTopicTitle').textContent = topic.title;
+
+      const pdfBox = document.getElementById('signModalPdfBox');
+      const pdfLink = document.getElementById('signModalPdfLink');
+      const pdfWarn = document.getElementById('pdfWarningText');
+      const pdfDone = document.getElementById('pdfOpenedText');
+
+      if (hasPdf) {
+        pdfBox.classList.remove('hidden');
+        pdfLink.href = topic.pdfUrl.trim();
+        pdfWarn.classList.remove('hidden');
+        pdfDone.classList.add('hidden');
+      } else {
+        pdfBox.classList.add('hidden');
+      }
+
+      document.getElementById('doneStep').classList.add('hidden');
+      document.getElementById('monthPassInput').value = '';
+      document.getElementById('ackCheckbox').checked = false;
+
+      if (skipMonthVerify) {
+        document.getElementById('verifyStep').classList.add('hidden');
+        document.getElementById('signatureStep').classList.remove('hidden');
+        document.getElementById('signModal').classList.remove('hidden');
+        document.getElementById('signModal').classList.add('flex');
+        requestAnimationFrame(() => {
+          initCanvas();
+          updateAckLockState();
+        });
+      } else {
+        document.getElementById('verifyStep').classList.remove('hidden');
+        document.getElementById('signatureStep').classList.add('hidden');
+        updateAckLockState();
+        document.getElementById('signModal').classList.remove('hidden');
+        document.getElementById('signModal').classList.add('flex');
+      }
+    }
+
+    document.getElementById('verifyMonthBtn').addEventListener('click', () => {
+      const val = document.getElementById('monthPassInput').value.trim().toUpperCase();
+      if (val.length !== 3) {
+        showToast('กรุณากรอกรหัสเดือนภาษาอังกฤษ 3 ตัวอักษร เช่น JAN', 'warning');
+        return;
+      }
+      const saved = state.passcodes[signingEmp.id] || signingEmp.pass;
+      if (saved && saved !== val && !currentUser.isAdmin) {
+        showToast('รหัสเดือนที่ชอบไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
+        return;
+      }
+      document.getElementById('verifyStep').classList.add('hidden');
+      document.getElementById('signatureStep').classList.remove('hidden');
+      initCanvas();
+      updateAckLockState();
+    });
+
+    document.getElementById('ackCheckbox').addEventListener('change', updateAckLockState);
+
+    const mainPdfLinkEl = document.getElementById('mainPdfLink');
+    const signModalPdfLinkEl = document.getElementById('signModalPdfLink');
+    const markPdfOpened = () => {
+      hasOpenedPdf = true;
+      updateAckLockState();
+    };
+    if (mainPdfLinkEl) mainPdfLinkEl.addEventListener('click', markPdfOpened);
+    if (signModalPdfLinkEl) signModalPdfLinkEl.addEventListener('click', markPdfOpened);
+
+    // Canvas Signature Pad
+    const canvas = document.getElementById('signatureCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function initCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1f1033';
+      hasDrawn = false;
+      document.getElementById('canvasHint').classList.remove('hidden');
+    }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return { x: clientX - rect.left, y: clientY - rect.top };
+    }
+
+    const startDraw = (e) => {
+      e.preventDefault();
+      isDrawing = true;
+      hasDrawn = true;
+      document.getElementById('canvasHint').classList.add('hidden');
+      const p = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      updateAckLockState();
+    };
+    const moveDraw = (e) => {
+      if (!isDrawing) return;
+      e.preventDefault();
+      const p = getPos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    };
+    const endDraw = () => { isDrawing = false; };
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', moveDraw, { passive: false });
+    window.addEventListener('touchend', endDraw);
+
+    document.getElementById('clearCanvasBtn').addEventListener('click', () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasDrawn = false;
+      document.getElementById('canvasHint').classList.remove('hidden');
+      updateAckLockState();
+    });
+
+    document.getElementById('saveSignatureBtn').addEventListener('click', () => {
+      if (!hasDrawn || !signingEmp) return;
+      const empFirst = signingEmp.first;
+      completedEmpName = empFirst;
+      const topic = getActiveTopic();
+      if (!state.signatures[topic.id]) state.signatures[topic.id] = {};
+      const now = new Date();
+      const ts = now.toLocaleDateString('th-TH') + ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      state.signatures[topic.id][signingEmp.id] = {
+        sigData: canvas.toDataURL('image/png'),
+        timestamp: ts
+      };
+      saveState();
+      renderAll();
+      showToast(`บันทึกลายเซ็นของ ${empFirst} เรียบร้อยแล้ว`, 'success');
+
+      // แสดงหน้าจอเสร็จสิ้นพร้อมปุ่ม Enter เพื่อออกจากระบบ/ปิดหน้าจอ
+      document.getElementById('verifyStep').classList.add('hidden');
+      document.getElementById('signatureStep').classList.add('hidden');
+      document.getElementById('doneEmpText').textContent = `ขอบคุณคุณ${empFirst} สำหรับการรับทราบประกาศ`;
+      document.getElementById('doneStep').classList.remove('hidden');
+    });
+
+    function finishAndExitAfterSign() {
+      closeSignModal();
+      if (currentUser && !currentUser.isAdmin) {
+        logout();
+      }
+    }
+
+    document.getElementById('doneEnterBtn').addEventListener('click', finishAndExitAfterSign);
+    document.addEventListener('keydown', (e) => {
+      const doneVisible = !document.getElementById('doneStep').classList.contains('hidden');
+      if (doneVisible && e.key === 'Enter') {
+        e.preventDefault();
+        finishAndExitAfterSign();
+      }
+    });
+
+    function closeSignModal() {
+      document.getElementById('signModal').classList.add('hidden');
+      document.getElementById('signModal').classList.remove('flex');
+      signingEmp = null;
+    }
+    document.getElementById('closeSignModalBtn').addEventListener('click', closeSignModal);
+
+    function removeSignature(empId) {
+      const emp = EMPLOYEES.find(e => e.id === empId);
+      showConfirm('ลบลายเซ็น', `ต้องการลบลายเซ็นของ ${emp ? emp.first + ' ' + emp.last : empId} ออกจากรายการนี้ใช่หรือไม่?`, () => {
+        const topic = getActiveTopic();
+        if (state.signatures[topic.id]) {
+          delete state.signatures[topic.id][empId];
+          saveState();
+          renderAll();
+          showToast('ลบลายเซ็นเรียบร้อยแล้ว', 'success');
+        }
+      });
+    }
+
+    // ---- Admin Topic / Content ----
+    document.getElementById('topicSelect').addEventListener('change', (e) => {
+      state.activeTopicId = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('addTopicBtn').addEventListener('click', () => {
+      const newNum = state.topics.length + 1;
+      const newTopic = {
+        id: 't_' + Date.now(),
+        title: `เรื่อง: ประกาศรายการที่ ${newNum} (XB-C1)`,
+        date: new Date().toLocaleDateString('en-GB'),
+        content: 'กรุณาอ่านรายละเอียดและลงนามรับทราบให้ครบถ้วน',
+        pdfUrl: ''
+      };
+      state.topics.push(newTopic);
+      state.activeTopicId = newTopic.id;
+      saveState();
+      renderAll();
+      openEditContentModal();
+    });
+
+    function openEditContentModal() {
+      const topic = getActiveTopic();
+      document.getElementById('editTitleInput').value = topic.title;
+      document.getElementById('editDateInput').value = topic.date;
+      document.getElementById('editBodyInput').value = topic.content;
+      document.getElementById('editPdfUrlInput').value = topic.pdfUrl || '';
+      document.getElementById('editContentModal').classList.remove('hidden');
+      document.getElementById('editContentModal').classList.add('flex');
+    }
+    document.getElementById('editContentBtn').addEventListener('click', openEditContentModal);
+
+    const closeEditModal = () => {
+      document.getElementById('editContentModal').classList.add('hidden');
+      document.getElementById('editContentModal').classList.remove('flex');
+    };
+    document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+    document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+
+    document.getElementById('testPdfLinkBtn').addEventListener('click', () => {
+      const url = document.getElementById('editPdfUrlInput').value.trim();
+      if (!url) {
+        showToast('ยังไม่ได้ใส่ลิงก์ PDF', 'warning');
+        return;
+      }
+      window.open(url, '_blank', 'noopener,noreferrer');
+    });
+
+    document.getElementById('editContentForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const topic = getActiveTopic();
+      topic.title = document.getElementById('editTitleInput').value.trim();
+      topic.date = document.getElementById('editDateInput').value.trim();
+      topic.content = document.getElementById('editBodyInput').value.trim();
+      topic.pdfUrl = document.getElementById('editPdfUrlInput').value.trim();
+      saveState();
+      renderAll();
+      closeEditModal();
+      showToast('บันทึกการแก้ไขเนื้อหาเรียบร้อยแล้ว', 'success');
+    });
+
+    document.getElementById('refreshAdminDataBtn').addEventListener('click', async () => {
+      state = loadState();
+      renderAll();
+      if (cloudConfig.endpointUrl) {
+        await pullFromCloud(false);
+      } else {
+        const topic = getActiveTopic();
+        const sigCount = Object.keys(state.signatures[topic.id] || {}).length;
+        showToast(`รีเฟรชข้อมูลแล้ว (พบลายเซ็นในหัวข้อนี้ ${sigCount} คน)`, 'info');
+      }
+    });
+
+    // เพิ่มปุ่มตั้งค่าซิงค์เรียลไทม์ข้างปุ่มรีเฟรชในแถบ Admin อัตโนมัติ
+    (function injectRealtimeButton() {
+      const toolbar = document.getElementById('adminToolbar');
+      const refreshBtn = document.getElementById('refreshAdminDataBtn');
+      if (!toolbar || !refreshBtn || document.getElementById('openCloudConfigBtn')) return;
+      const btn = document.createElement('button');
+      btn.id = 'openCloudConfigBtn';
+      btn.type = 'button';
+      btn.className = 'px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition flex items-center gap-1.5';
+      btn.innerHTML = '<i class="fa-solid fa-cloud-bolt"></i> ตั้งค่าซิงค์เรียลไทม์';
+      btn.addEventListener('click', openCloudConfigModal);
+      refreshBtn.insertAdjacentElement('afterend', btn);
+    })();
+
+    // เริ่มซิงค์อัตโนมัติเมื่อเปิดหน้าเว็บ (ถ้าเคยตั้งค่า Endpoint ไว้แล้ว)
+    if (cloudConfig.endpointUrl) {
+      startRealtimePolling();
+    }
+
+    document.getElementById('copyMissingBtn').addEventListener('click', () => {
+      const topic = getActiveTopic();
+      const sigMap = state.signatures[topic.id] || {};
+      const missing = EMPLOYEES.filter(e => !sigMap[e.id]);
+      if (!missing.length) {
+        showToast('ครบทั้ง 58 คนแล้ว ไม่ตกหล่น!', 'success');
+        return;
+      }
+      const text = missing.map(e => `${e.id} ${e.first} ${e.last} (${e.shift})`).join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(`คัดลอกรายชื่อที่ยังไม่เซ็น ${missing.length} คนแล้ว`, 'info');
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `XB-C1_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('ส่งออกไฟล์สำรอง JSON เรียบร้อยแล้ว', 'success');
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (data.topics && data.signatures) {
+            state = data;
+            saveState();
+            renderAll();
+            showToast('นำเข้าข้อมูลสำรองเรียบร้อยแล้ว', 'success');
+          } else {
+            showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
+          }
+        } catch (err) {
+          showToast('ไม่สามารถอ่านไฟล์ JSON ได้', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('clearTopicSigsBtn').addEventListener('click', () => {
+      const topic = getActiveTopic();
+      showConfirm('ล้างข้อมูลรายการนี้', `ต้องการล้างลายเซ็นทั้งหมดใน "${topic.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`, () => {
+        state.signatures[topic.id] = {};
+        saveState();
+        renderAll();
+        showToast('ล้างข้อมูลลายเซ็นรายการนี้เรียบร้อยแล้ว', 'success');
+      });
+    });
+
+    document.getElementById('loginNextBtn').addEventListener('click', () => {
+      const empId = document.getElementById('loginEmpId').value.trim();
+      const emp = EMPLOYEES.find(e => e.id === empId);
+      if (!emp) {
+        showToast(empId ? `ไม่พบรหัสพนักงาน "${empId}" ในระบบ XB-C1` : 'กรุณากรอกรหัสพนักงาน', 'error');
+        return;
+      }
+      document.getElementById('loginPreviewName').textContent = `คุณ${emp.first}`;
+      document.getElementById('loginPreviewMeta').textContent = `รหัส ${emp.id} • SHIFT ${emp.shift}`;
+      document.getElementById('loginStep1').classList.add('hidden');
+      document.getElementById('loginStep2').classList.remove('hidden');
+      document.getElementById('loginMonthPass').focus();
+    });
+
+    document.getElementById('loginBackBtn').addEventListener('click', () => {
+      document.getElementById('loginStep2').classList.add('hidden');
+      document.getElementById('loginStep1').classList.remove('hidden');
+      document.getElementById('loginMonthPass').value = '';
+      document.getElementById('loginEmpId').focus();
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!document.getElementById('loginStep1').classList.contains('hidden')) {
+        document.getElementById('loginNextBtn').click();
+        return;
+      }
+      loginAsEmployee(
+        document.getElementById('loginEmpId').value,
+        document.getElementById('loginMonthPass').value
+      );
+    });
+    document.getElementById('openAdminLoginBtn').addEventListener('click', () => {
+      document.getElementById('adminLoginModal').classList.remove('hidden');
+      document.getElementById('adminLoginModal').classList.add('flex');
+    });
+    document.getElementById('closeAdminLoginBtn').addEventListener('click', () => {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+      document.getElementById('adminLoginModal').classList.remove('flex');
+    });
+    document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      loginAsAdmin(document.getElementById('adminPasswordInput').value);
+    });
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+
+    // ฟังก์ชันผูกอีเวนต์ปุ่มกรองกะ (SHIFT) สำหรับ Admin
+    function bindShiftFilterEvents() {
+      document.querySelectorAll('.shift-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedShift = btn.dataset.shift;
+          document.querySelectorAll('.shift-btn').forEach(b => {
+            if (b.dataset.shift === selectedShift) {
+              b.className = 'shift-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-[#3B185F] text-white transition';
+            } else {
+              b.className = 'shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition';
+            }
+          });
+          renderTable();
+        });
+      });
+    }
+
+    // ผูกอีเวนต์ตัวกรองสถานะและช่องค้นหา
+    document.getElementById('statusFilter').addEventListener('change', renderTable);
+    document.getElementById('searchInput').addEventListener('input', renderTable);
+
+    // แสดงข้อความประกาศบนหน้าแรกทันทีที่เปิดไฟล์
+    renderLoginAnnouncement();
+  </script>
 </body>
 </html>
