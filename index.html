@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบรับทราบและลงลายมือชื่อพนักงาน XB-C1 </title>
+  <title>ระบบรับทราบและลงลายมือชื่อพนักงาน XB-C1 (ฉบับที่ 2)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Font Awesome Icons -->
@@ -101,7 +101,6 @@
           <i class="fa-solid fa-file-signature text-2xl"></i>
         </div>
         <h1 class="text-2xl font-extrabold text-[#3B185F]">XB-C1 acknowledgement</h1>
-        <p class="text-gray-500 text-sm mt-1">ระบบรับทราบประกาศและลงลายมือชื่อพนักงาน </p>
       </div>
 
       <!-- กล่องแสดงหัวข้อประกาศบนหน้าแรกแบบสั้น 1 บรรทัด -->
@@ -206,7 +205,7 @@
           </div>
           <div class="flex-1 min-w-0">
             <h1 id="announceTitle" class="text-2xl sm:text-3xl font-extrabold text-[#3B185F] leading-tight tracking-tight break-words">
-              เรื่อง: ประกาศ
+              เรื่อง: ประกาศฉบับที่ 2 (รอแก้ไขหัวข้อ)
             </h1>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs sm:text-sm text-gray-500">
               <span><i class="fa-regular fa-calendar mr-1 text-[#3B185F]"></i> วันที่ประกาศ: <strong id="announceDate" class="text-gray-700">-</strong></span>
@@ -619,7 +618,6 @@
       { id: '51267', first: 'ชญาภา', last: 'ลักษณ์โสภา', shift: 'OFFICE', pos: 'SUPERVISOR', pass: 'JAN' }
     ];
 
-    // แยก Storage Key และ Room ID ของฉบับที่ 2 ออกจากฉบับเดิม
     const STORAGE_KEY = 'xb_c1_esig_data_v2_bulletin_02';
     const ADMIN_PIN = '1098';
     const CLOUD_SYNC_STORAGE_KEY = 'xb_c1_cloud_config_v1_bulletin_02';
@@ -1287,7 +1285,6 @@
       document.getElementById('editContentModal').classList.remove('flex');
     }
 
-    // ปุ่ม + เพิ่มหัวข้อใหม่ (แยกเก็บลายเซ็นไม่ทับกัน)
     document.getElementById('addTopicBtn').addEventListener('click', () => {
       if (!currentUser || !currentUser.isAdmin) return;
       const nextNum = state.topics.length + 1;
