@@ -580,6 +580,276 @@
     let cloudPollTimer = null;
     let isCloudSyncing = false;
 
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+        const parsed = JSON.parse(raw);
+        return mergeStateData(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // ignore storage quota errors
+      }
+      if (cloudConfig.endpointUrl) {
+        pushToCloud(true);
+      }
+    }
+
+    function getActiveTopic() {
+      if (!state || !Array.isArray(state.topics) || state.topics.length === 0) {
+        return DEFAULT_STATE.topics[0];
+      }
+      return state.topics.find(t => t.id === state.activeTopicId) || state.topics[0];
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-[#3B185F] text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-xmark',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-2xl px-4 py-3 shadow-xl text-sm font-semibold flex items-center gap-2.5 transition ${styles[type] || styles.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    function showConfirm(title, message, onOk) {
+      const modal = document.getElementById('confirmModal');
+      const titleEl = document.getElementById('confirmTitle');
+      const msgEl = document.getElementById('confirmMessage');
+      const okBtn = document.getElementById('confirmOkBtn');
+      const cancelBtn = document.getElementById('confirmCancelBtn');
+      if (!modal || !okBtn || !cancelBtn) {
+        if (typeof onOk === 'function') onOk();
+        return;
+      }
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.removeEventListener('click', handleOk);
+        cancelBtn.removeEventListener('click', handleCancel);
+      };
+      const handleOk = () => {
+        cleanup();
+        if (typeof onOk === 'function') onOk();
+      };
+      const handleCancel = () => cleanup();
+      okBtn.addEventListener('click', handleOk);
+      cancelBtn.addEventListener('click', handleCancel);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function renderLoginAnnouncement() {
+      const topic = getActiveTopic();
+      const titleEl = document.getElementById('loginAnnounceTitle');
+      const contentEl = document.getElementById('loginAnnounceContent');
+      if (titleEl) titleEl.textContent = topic.title;
+      if (contentEl) contentEl.textContent = topic.content;
+    }
+
+    function updateAckLockState() {
+      const topic = getActiveTopic();
+      const hasPdf = !!(topic.pdfUrl && topic.pdfUrl.trim());
+      const ackChecked = !!document.getElementById('ackCheckbox')?.checked;
+      const canAck = !hasPdf || hasOpenedPdf;
+
+      const ackCheckbox = document.getElementById('ackCheckbox');
+      const ackLabel = document.getElementById('ackCheckboxLabel');
+      const pdfWarn = document.getElementById('pdfWarningText');
+      const pdfDone = document.getElementById('pdfOpenedText');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+      const saveBtn = document.getElementById('saveSignatureBtn');
+
+      if (ackCheckbox) ackCheckbox.disabled = !canAck;
+      if (ackLabel) ackLabel.classList.toggle('opacity-60', !canAck);
+      if (pdfWarn) pdfWarn.classList.toggle('hidden', canAck);
+      if (pdfDone) pdfDone.classList.toggle('hidden', !canAck);
+
+      const canSign = canAck && ackChecked;
+      if (canvasWrapper) {
+        canvasWrapper.classList.toggle('opacity-50', !canSign);
+        canvasWrapper.classList.toggle('pointer-events-none', !canSign);
+      }
+      if (saveBtn) {
+        saveBtn.disabled = !(canSign && hasDrawn);
+      }
+    }
+
+    function startRealtimePolling() {
+      if (cloudPollTimer) clearInterval(cloudPollTimer);
+      pullFromCloud(true);
+      cloudPollTimer = setInterval(() => {
+        pullFromCloud(true);
+      }, 15000);
+    }
+
+    function openCloudConfigModal() {
+      const existing = document.getElementById('cloudConfigModal');
+      if (existing) existing.remove();
+      const modal = document.createElement('div');
+      modal.id = 'cloudConfigModal';
+      modal.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4';
+      modal.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
+          <div class="bg-[#3B185F] text-white px-5 py-4 flex items-center justify-between">
+            <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
+              <i class="fa-solid fa-cloud-bolt"></i> ตั้งค่าซิงค์เรียลไทม์ (Google Sheets)
+            </h3>
+            <button id="closeCloudConfigBtn" type="button" class="text-white/80 hover:text-white p-1">
+              <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+          </div>
+          <div class="p-5 space-y-4">
+            <div>
+              <label class="block text-sm font-bold text-gray-700 mb-1">Web App URL (/exec)</label>
+              <input id="cloudEndpointInput" type="url" value="${cloudConfig.endpointUrl || ''}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-gray-700 mb-1">Room ID</label>
+              <input id="cloudRoomInput" type="text" value="${cloudConfig.roomId || 'xb-c1-main'}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none text-sm" />
+            </div>
+            <div class="flex flex-wrap justify-end gap-2 pt-2">
+              <button id="testPushCloudBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm">
+                ทดสอบส่งเข้า Sheet
+              </button>
+              <button id="saveCloudConfigBtn" type="button" class="px-5 py-2 rounded-xl bg-[#3B185F] hover:bg-[#4e217d] text-white font-bold text-sm">
+                บันทึกและเปิดซิงค์
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      document.getElementById('closeCloudConfigBtn').addEventListener('click', () => modal.remove());
+      document.getElementById('testPushCloudBtn').addEventListener('click', async () => {
+        saveCloudConfig({
+          endpointUrl: document.getElementById('cloudEndpointInput').value,
+          roomId: document.getElementById('cloudRoomInput').value
+        });
+        await pushToCloud(false);
+      });
+      document.getElementById('saveCloudConfigBtn').addEventListener('click', async () => {
+        saveCloudConfig({
+          endpointUrl: document.getElementById('cloudEndpointInput').value,
+          roomId: document.getElementById('cloudRoomInput').value
+        });
+        startRealtimePolling();
+        modal.remove();
+        showToast('บันทึกการตั้งค่าซิงค์เรียลไทม์แล้ว', 'success');
+      });
+    }
+
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      if (!currentUser) return;
+      idleTimer = setTimeout(() => {
+        logout();
+        showToast('ออกจากระบบอัตโนมัติเนื่องจากไม่มีการใช้งานเกิน 3 นาที', 'info');
+      }, 180000);
+    }
+
+    function enterMainApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      const mainApp = document.getElementById('mainApp');
+      mainApp.classList.remove('hidden');
+      mainApp.classList.add('flex');
+
+      const badge = document.getElementById('currentUserBadge');
+      const adminToolbar = document.getElementById('adminToolbar');
+      const shiftSummary = document.getElementById('adminShiftSummaryBox');
+      const addTopicBtn = document.getElementById('addTopicBtn');
+      const shiftFilters = document.getElementById('shiftFilterBtns');
+
+      if (currentUser.isAdmin) {
+        badge.textContent = 'ผู้ดูแลระบบ (Admin)';
+        adminToolbar.classList.remove('hidden');
+        shiftSummary.classList.remove('hidden');
+        addTopicBtn.classList.remove('hidden');
+        shiftFilters.classList.remove('hidden');
+        selectedShift = 'ALL';
+      } else {
+        badge.textContent = `${currentUser.name} • SHIFT ${currentUser.shift}`;
+        adminToolbar.classList.add('hidden');
+        shiftSummary.classList.add('hidden');
+        addTopicBtn.classList.add('hidden');
+        shiftFilters.classList.add('hidden');
+        selectedShift = currentUser.shift;
+      }
+
+      renderAll();
+      resetIdleTimer();
+    }
+
+    function loginAsEmployee(empId, monthPass) {
+      const cleanId = (empId || '').trim();
+      const cleanPass = (monthPass || '').trim().toUpperCase();
+      const emp = EMPLOYEES.find(e => e.id === cleanId);
+      if (!emp) {
+        showToast('ไม่พบรหัสพนักงานในระบบ', 'error');
+        return;
+      }
+      const expectedPass = (state.passcodes[emp.id] || emp.pass || '').toUpperCase();
+      if (cleanPass !== expectedPass) {
+        showToast('รหัสผ่านเดือนที่ชอบไม่ถูกต้อง', 'error');
+        return;
+      }
+      state.passcodes[emp.id] = cleanPass;
+      saveState();
+      currentUser = { id: emp.id, name: emp.first, shift: emp.shift, isAdmin: false };
+      enterMainApp();
+      const topic = getActiveTopic();
+      const alreadySigned = !!(state.signatures[topic.id] && state.signatures[topic.id][emp.id]);
+      if (!alreadySigned) {
+        openSignModal(emp.id, true);
+      }
+    }
+
+    function loginAsAdmin(password) {
+      if ((password || '').trim() !== ADMIN_PIN) {
+        showToast('รหัสผ่าน Admin ไม่ถูกต้อง', 'error');
+        return;
+      }
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminLoginModal').classList.add('hidden');
+      document.getElementById('adminLoginModal').classList.remove('flex');
+      currentUser = { id: 'ADMIN', name: 'Admin', shift: 'ALL', isAdmin: true };
+      enterMainApp();
+      pullFromCloud(true);
+    }
+
+    ['click', 'mousemove', 'keydown', 'touchstart'].forEach(evt => {
+      document.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
+    bindShiftFilterEvents();
+
     function loadCloudConfig() {
       try {
         const raw = localStorage.getItem(CLOUD_SYNC_STORAGE_KEY);
@@ -684,319 +954,42 @@
 
     async function pushToCloud(silent = true) {
       if (!cloudConfig.endpointUrl) return;
+      const bodyPayload = JSON.stringify({
+        roomId: cloudConfig.roomId,
+        updatedAt: new Date().toISOString(),
+        state
+      });
+
       try {
         const res = await fetch(cloudConfig.endpointUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            roomId: cloudConfig.roomId,
-            updatedAt: new Date().toISOString(),
-            state
-          })
+          body: bodyPayload,
+          redirect: 'follow'
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         cloudConfig.lastSync = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         saveCloudConfig(cloudConfig);
         updateCloudStatusBadge(`อัปเดตแล้ว ${cloudConfig.lastSync}`, 'ok');
         if (!silent) showToast('ส่งข้อมูลขึ้น Google Sheets เรียบร้อยแล้ว', 'success');
+        return;
       } catch (err) {
-        updateCloudStatusBadge('ส่งขึ้น Cloud ไม่สำเร็จ (เก็บในเครื่องแล้ว)', 'warn');
-        if (!silent) showToast('ส่งข้อมูลขึ้นระบบกลางไม่สำเร็จ แต่บันทึกในเครื่องแล้ว', 'warning');
-      }
-    }
-
-    function startRealtimePolling() {
-      stopRealtimePolling();
-      if (!cloudConfig.endpointUrl) return;
-      pullFromCloud(true);
-      cloudPollTimer = setInterval(() => {
-        pullFromCloud(true);
-      }, 6000);
-    }
-
-    function stopRealtimePolling() {
-      if (cloudPollTimer) {
-        clearInterval(cloudPollTimer);
-        cloudPollTimer = null;
-      }
-    }
-
-    function openCloudConfigModal() {
-      const existing = document.getElementById('cloudConfigModal');
-      if (existing) existing.remove();
-      const modal = document.createElement('div');
-      modal.id = 'cloudConfigModal';
-      modal.className = 'fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4';
-      modal.innerHTML = `
-        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden">
-          <div class="bg-[#3B185F] text-white px-5 py-4 flex items-center justify-between">
-            <h3 class="text-base sm:text-lg font-bold flex items-center gap-2">
-              <i class="fa-solid fa-cloud-bolt"></i> ตั้งค่าซิงค์เรียลไทม์ (มือถือ ↔ Admin)
-            </h3>
-            <button id="closeCloudModalBtn" class="text-white/80 hover:text-white p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
-          </div>
-          <div class="p-5 space-y-4 text-sm">
-            <p class="text-gray-600 leading-relaxed">
-              ระบบได้ฝังลิงก์ Google Apps Script ของคุณไว้เป็นค่าเริ่มต้นแล้ว เพื่อให้พนักงานเซ็นบนมือถือแล้ว <strong>Admin เห็นทันทีแบบเรียลไทม์</strong>
-            </p>
-            <div>
-              <label class="block font-bold text-gray-700 mb-1">Endpoint URL (HTTPS)</label>
-              <input id="cloudEndpointInput" type="url" value="${cloudConfig.endpointUrl}" placeholder="https://script.google.com/macros/s/.../exec"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none" />
-            </div>
-            <div>
-              <label class="block font-bold text-gray-700 mb-1">รหัสห้อง/หน่วยงาน (Room ID)</label>
-              <input id="cloudRoomInput" type="text" value="${cloudConfig.roomId}" placeholder="xb-c1-main"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] outline-none" />
-            </div>
-            <div class="flex flex-wrap justify-between gap-2 pt-2">
-              <button id="testPullCloudBtn" type="button" class="px-3.5 py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 font-semibold hover:bg-sky-100">
-                ทดสอบดึงข้อมูล
-              </button>
-              <div class="flex gap-2">
-                <button id="cancelCloudBtn" type="button" class="px-4 py-2 rounded-xl border border-gray-200 text-gray-600 font-semibold hover:bg-gray-50">ยกเลิก</button>
-                <button id="saveCloudBtn" type="button" class="px-5 py-2 rounded-xl bg-[#3B185F] text-white font-bold hover:bg-[#4e217d]">บันทึกและเปิดซิงค์</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(modal);
-      document.getElementById('closeCloudModalBtn').onclick = () => modal.remove();
-      document.getElementById('cancelCloudBtn').onclick = () => modal.remove();
-      document.getElementById('testPullCloudBtn').onclick = async () => {
-        saveCloudConfig({
-          endpointUrl: document.getElementById('cloudEndpointInput').value,
-          roomId: document.getElementById('cloudRoomInput').value
-        });
-        await pullFromCloud(false);
-      };
-      document.getElementById('saveCloudBtn').onclick = async () => {
-        saveCloudConfig({
-          endpointUrl: document.getElementById('cloudEndpointInput').value,
-          roomId: document.getElementById('cloudRoomInput').value
-        });
-        modal.remove();
-        startRealtimePolling();
-        await pushToCloud(false);
-      };
-    }
-
-    function updateAckLockState() {
-      const topic = getActiveTopic();
-      const hasPdf = !!(topic && topic.pdfUrl && topic.pdfUrl.trim());
-      const ackCheckbox = document.getElementById('ackCheckbox');
-      const ackLabel = document.getElementById('ackCheckboxLabel');
-      const canvasWrapper = document.getElementById('canvasWrapper');
-      const saveBtn = document.getElementById('saveSignatureBtn');
-      const pdfWarn = document.getElementById('pdfWarningText');
-      const pdfDone = document.getElementById('pdfOpenedText');
-
-      if (!ackCheckbox || !canvasWrapper || !saveBtn) return;
-
-      const canAck = !hasPdf || hasOpenedPdf;
-      ackCheckbox.disabled = !canAck;
-      if (!canAck) {
-        ackCheckbox.checked = false;
-      }
-      if (ackLabel) {
-        ackLabel.classList.toggle('opacity-50', !canAck);
-      }
-      if (pdfWarn && pdfDone && hasPdf) {
-        pdfWarn.classList.toggle('hidden', hasOpenedPdf);
-        pdfDone.classList.toggle('hidden', !hasOpenedPdf);
-      }
-
-      const canDraw = ackCheckbox.checked && canAck;
-      canvasWrapper.classList.toggle('opacity-50', !canDraw);
-      canvasWrapper.classList.toggle('pointer-events-none', !canDraw);
-      saveBtn.disabled = !(canDraw && hasDrawn);
-    }
-
-    function renderLoginAnnouncement() {
-      const topic = getActiveTopic();
-      const titleEl = document.getElementById('loginAnnounceTitle');
-      const contentEl = document.getElementById('loginAnnounceContent');
-      if (titleEl && contentEl && topic) {
-        titleEl.textContent = topic.title;
-        contentEl.textContent = 'ยกเลิกการใช้งานเครื่องตรวจจับโลหะแบบมือถือ (HHMD)';
-      }
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
-        const parsed = JSON.parse(raw);
-        if (!parsed.topics || !parsed.topics.length) return JSON.parse(JSON.stringify(DEFAULT_STATE));
-        return {
-          activeTopicId: parsed.activeTopicId || DEFAULT_STATE.activeTopicId,
-          topics: parsed.topics,
-          signatures: parsed.signatures && typeof parsed.signatures === 'object' ? parsed.signatures : {},
-          passcodes: parsed.passcodes && typeof parsed.passcodes === 'object' ? parsed.passcodes : {}
-        };
-      } catch (e) {
-        return JSON.parse(JSON.stringify(DEFAULT_STATE));
-      }
-    }
-
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (cloudConfig.endpointUrl) {
-          pushToCloud(true);
-        }
-      } catch (e) {
-        showToast('ไม่สามารถบันทึกข้อมูลลงเครื่องได้ พื้นที่จัดเก็บอาจเต็ม', 'error');
-      }
-    }
-
-    function getActiveTopic() {
-      return state.topics.find(t => t.id === state.activeTopicId) || state.topics[0];
-    }
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const colors = {
-        success: 'bg-emerald-600 text-white',
-        error: 'bg-red-600 text-white',
-        warning: 'bg-amber-500 text-white',
-        info: 'bg-[#3B185F] text-white'
-      };
-      const icons = {
-        success: 'fa-circle-check',
-        error: 'fa-circle-xmark',
-        warning: 'fa-triangle-exclamation',
-        info: 'fa-circle-info'
-      };
-      const el = document.createElement('div');
-      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm font-semibold pointer-events-auto transition-all`;
-      el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateX(20px)';
-        setTimeout(() => el.remove(), 300);
-      }, 3200);
-    }
-
-    function showConfirm(title, message, onOk) {
-      const modal = document.getElementById('confirmModal');
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmMessage').textContent = message;
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-
-      const cleanup = () => {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      };
-      document.getElementById('confirmCancelBtn').onclick = cleanup;
-      document.getElementById('confirmOkBtn').onclick = () => {
-        cleanup();
-        onOk();
-      };
-    }
-
-    function resetIdleTimer() {
-      if (!currentUser || currentUser.isAdmin) return;
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        showToast('หมดเวลาการใช้งาน (3 นาที) ระบบจะออกจากระบบอัตโนมัติ', 'warning');
-        logout();
-      }, 3 * 60 * 1000);
-    }
-
-    ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(evt => {
-      window.addEventListener(evt, resetIdleTimer, { passive: true });
-    });
-
-    function loginAsEmployee(empId, monthPass) {
-      const emp = EMPLOYEES.find(e => e.id === empId.trim());
-      if (!emp) {
-        showToast(`ไม่พบรหัสพนักงาน "${empId}" ในระบบ XB-C1`, 'error');
-        return;
-      }
-      const inputPass = (monthPass || '').trim().toUpperCase();
-      if (inputPass.length !== 3) {
-        showToast('กรุณากรอกรหัสเดือนที่ชอบ 3 ตัวอักษรภาษาอังกฤษ เช่น JAN', 'warning');
-        return;
-      }
-      const expectedPass = (state.passcodes[emp.id] || emp.pass || '').toUpperCase();
-      if (expectedPass && expectedPass !== inputPass) {
-        showToast('รหัสพนักงานหรือเดือนที่ชอบไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', 'error');
-        return;
-      }
-      currentUser = { id: emp.id, name: `${emp.first} ${emp.last}`, shift: emp.shift, isAdmin: false };
-      selectedShift = emp.shift;
-      enterMainApp();
-      showToast(`ยินดีต้อนรับ คุณ${emp.first} ${emp.last} (SHIFT ${emp.shift})`, 'success');
-    }
-
-    function loginAsAdmin(pin) {
-      if (pin !== ADMIN_PIN) {
-        showToast('รหัสผ่าน Admin ไม่ถูกต้อง', 'error');
-        return;
-      }
-      state = loadState();
-      currentUser = { id: 'ADMIN', name: 'ผู้ดูแลระบบ (Admin)', shift: 'ALL', isAdmin: true };
-      selectedShift = 'ALL';
-      document.getElementById('statusFilter').value = 'ALL';
-      document.getElementById('searchInput').value = '';
-      document.getElementById('adminLoginModal').classList.add('hidden');
-      document.getElementById('adminLoginModal').classList.remove('flex');
-      document.getElementById('adminPasswordInput').value = '';
-      enterMainApp();
-      if (cloudConfig.endpointUrl) {
-        pullFromCloud(true);
-      }
-      const topic = getActiveTopic();
-      const sigCount = Object.keys(state.signatures[topic.id] || {}).length;
-      showToast(`เข้าสู่โหมด Admin แล้ว (พบลายเซ็นในหัวข้อนี้ ${sigCount} คน)`, 'success');
-    }
-
-    function enterMainApp() {
-      document.getElementById('loginScreen').classList.add('hidden');
-      document.getElementById('mainApp').classList.remove('hidden');
-      document.getElementById('mainApp').classList.add('flex');
-
-      const badge = document.getElementById('currentUserBadge');
-      badge.innerHTML = currentUser.isAdmin
-        ? `<i class="fa-solid fa-shield-halved"></i> Admin`
-        : `<i class="fa-solid fa-user"></i> ${currentUser.id} - ${currentUser.name.split(' ')[0]} (SHIFT ${currentUser.shift})`;
-
-      document.getElementById('adminToolbar').classList.toggle('hidden', !currentUser.isAdmin);
-      document.getElementById('adminShiftSummaryBox').classList.toggle('hidden', !currentUser.isAdmin);
-      document.getElementById('addTopicBtn').classList.toggle('hidden', !currentUser.isAdmin);
-
-      const shiftBtns = document.getElementById('shiftFilterBtns');
-      if (currentUser.isAdmin) {
-        shiftBtns.innerHTML = `
-          <button data-shift="ALL" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-[#3B185F] text-white transition">ทั้งหมด (58)</button>
-          <button data-shift="A" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT A</button>
-          <button data-shift="B" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT B</button>
-          <button data-shift="C" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT C</button>
-          <button data-shift="D" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">SHIFT D</button>
-          <button data-shift="OFFICE" class="shift-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">OFFICE</button>
-        `;
-        bindShiftFilterEvents();
-      } else {
-        shiftBtns.innerHTML = `
-          <span class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#3B185F] text-white flex items-center gap-1.5">
-            <i class="fa-solid fa-users"></i> กลุ่มของคุณ: SHIFT ${currentUser.shift}
-          </span>
-        `;
-      }
-
-      renderAll();
-      resetIdleTimer();
-
-      if (!currentUser.isAdmin) {
-        const existingSig = (state.signatures[getActiveTopic().id] || {})[currentUser.id];
-        if (!existingSig) {
-          openSignModal(currentUser.id, true);
-        } else {
-          showToast('คุณได้ลงนามรับทราบรายการนี้เรียบร้อยแล้ว', 'success');
+        // Fallback สำหรับ Google Apps Script ที่ติด CORS หลัง Redirect
+        try {
+          await fetch(cloudConfig.endpointUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyPayload
+          });
+          cloudConfig.lastSync = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          saveCloudConfig(cloudConfig);
+          updateCloudStatusBadge(`ส่งแล้ว (no-cors) ${cloudConfig.lastSync}`, 'ok');
+          if (!silent) showToast('ส่งคำขอขึ้น Google Sheets แล้ว (กรุณาเช็กช่อง A1)', 'info');
+          return;
+        } catch (noCorsErr) {
+          updateCloudStatusBadge('ส่งขึ้น Cloud ไม่สำเร็จ (เก็บในเครื่องแล้ว)', 'warn');
+          if (!silent) showToast('ส่งข้อมูลขึ้นระบบกลางไม่สำเร็จ แต่บันทึกในเครื่องแล้ว', 'warning');
         }
       }
     }
