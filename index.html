@@ -647,6 +647,7 @@
         }
       ],
       signatures: {}, // { [topicId]: { [empId]: { sigData, timestamp } } }
+      deletedSignatures: {}, // { [topicId]: { [empId]: deletedAtMs } }
       passcodes: {}   // { [empId]: 'JAN' }
     };
 
@@ -771,10 +772,17 @@
     function removeSignature(empId) {
       const topic = getActiveTopic();
       if (!state.signatures[topic.id] || !state.signatures[topic.id][empId]) return;
-      showConfirm('ลบลายเซ็น', `ต้องการลบลายเซ็นของรหัส ${empId} ใช่หรือไม่?`, () => {
+      showConfirm('ลบลายเซ็น', `ต้องการลบลายเซ็นของรหัส ${empId} ใช่หรือไม่?`, async () => {
         delete state.signatures[topic.id][empId];
+        if (!state.deletedSignatures) state.deletedSignatures = {};
+        if (!state.deletedSignatures[topic.id]) state.deletedSignatures[topic.id] = {};
+        // บันทึกเวลาที่ลบ เพื่อกันไม่ให้ pullFromCloud ดึงลายเซ็นเก่ากลับมาทับ
+        state.deletedSignatures[topic.id][empId] = Date.now();
         saveState();
         renderAll();
+        if (cloudConfig.endpointUrl) {
+          await pushToCloud(false);
+        }
         showToast('ลบลายเซ็นเรียบร้อยแล้ว', 'success');
       });
     }
@@ -1047,20 +1055,47 @@
         ? incomingData.topics
         : baseState.topics;
       const mergedSigs = JSON.parse(JSON.stringify(baseState.signatures || {}));
-      if (incomingData.signatures && typeof incomingData.signatures === 'object') {
-        Object.keys(incomingData.signatures).forEach(topicId => {
-          mergedSigs[topicId] = Object.assign(
+      const mergedDeleted = Object.assign({}, baseState.deletedSignatures || {});
+
+      if (incomingData.deletedSignatures && typeof incomingData.deletedSignatures === 'object') {
+        Object.keys(incomingData.deletedSignatures).forEach(topicId => {
+          mergedDeleted[topicId] = Object.assign(
             {},
-            mergedSigs[topicId] || {},
-            incomingData.signatures[topicId] || {}
+            mergedDeleted[topicId] || {},
+            incomingData.deletedSignatures[topicId] || {}
           );
         });
       }
+
+      if (incomingData.signatures && typeof incomingData.signatures === 'object') {
+        Object.keys(incomingData.signatures).forEach(topicId => {
+          const currentTopicSigs = Object.assign({}, mergedSigs[topicId] || {});
+          const incomingTopicSigs = incomingData.signatures[topicId] || {};
+          const topicDeletedMap = mergedDeleted[topicId] || {};
+
+          Object.keys(incomingTopicSigs).forEach(empId => {
+            // หากเพิ่งถูกลบในเครื่องนี้ (และ Cloud ไม่มี timestamp ใหม่กว่า) ให้คงสถานะถูกลบไว้
+            if (topicDeletedMap[empId] && !currentTopicSigs[empId]) {
+              return;
+            }
+            currentTopicSigs[empId] = incomingTopicSigs[empId];
+          });
+
+          // ลบรายการที่อยู่ใน deletedSignatures ออกเสมอ
+          Object.keys(topicDeletedMap).forEach(empId => {
+            delete currentTopicSigs[empId];
+          });
+
+          mergedSigs[topicId] = currentTopicSigs;
+        });
+      }
+
       const mergedPass = Object.assign({}, baseState.passcodes || {}, incomingData.passcodes || {});
       return {
         activeTopicId: incomingData.activeTopicId || baseState.activeTopicId || mergedTopics[0].id,
         topics: mergedTopics,
         signatures: mergedSigs,
+        deletedSignatures: mergedDeleted,
         passcodes: mergedPass
       };
     }
@@ -1476,6 +1511,9 @@
       });
 
       if (!state.signatures[topic.id]) state.signatures[topic.id] = {};
+      if (state.deletedSignatures && state.deletedSignatures[topic.id]) {
+        delete state.deletedSignatures[topic.id][signingEmp.id];
+      }
       state.signatures[topic.id][signingEmp.id] = { sigData, timestamp };
       saveState();
       renderAll();
@@ -1639,10 +1677,20 @@
 
     document.getElementById('clearTopicSigsBtn').addEventListener('click', () => {
       const topic = getActiveTopic();
-      showConfirm('ล้างข้อมูลรายการนี้', `ต้องการล้างลายเซ็นทั้งหมดใน "${topic.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`, () => {
+      showConfirm('ล้างข้อมูลรายการนี้', `ต้องการล้างลายเซ็นทั้งหมดใน "${topic.title}" ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`, async () => {
+        const currentMap = state.signatures[topic.id] || {};
+        if (!state.deletedSignatures) state.deletedSignatures = {};
+        if (!state.deletedSignatures[topic.id]) state.deletedSignatures[topic.id] = {};
+        const nowMs = Date.now();
+        Object.keys(currentMap).forEach(empId => {
+          state.deletedSignatures[topic.id][empId] = nowMs;
+        });
         state.signatures[topic.id] = {};
         saveState();
         renderAll();
+        if (cloudConfig.endpointUrl) {
+          await pushToCloud(false);
+        }
         showToast('ล้างข้อมูลลายเซ็นรายการนี้เรียบร้อยแล้ว', 'success');
       });
     });
