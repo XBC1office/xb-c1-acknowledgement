@@ -70,16 +70,16 @@
       </div>
 
       <form id="loginForm" class="space-y-4">
-        <!-- ขั้นที่ 1: กรอกรหัสพนักงาน -->
+        <!-- ขั้นที่ 1: กรอก PER. NO. -->
         <div id="loginStep1" class="space-y-4">
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1.5">รหัสพนักงาน (PER.NO)</label>
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">PER. NO.</label>
             <div class="relative">
               <i class="fa-solid fa-id-badge absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
-              <input id="loginEmpId" type="text" inputmode="numeric" placeholder="เช่น 99999" required
+              <input id="loginEmpId" type="text" inputmode="numeric" maxlength="5" placeholder="เช่น 30549" required
                 class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] focus:border-[#3B185F] outline-none text-base transition" />
             </div>
-            <p class="text-xs text-gray-400 mt-1.5">กรอกรหัสพนักงาน 5 หลักเพื่อดำเนินการต่อ</p>
+            <p class="text-xs text-gray-400 mt-1.5">กรอก PER. NO. 5 หลัก ระบบจะไปหน้าเดือนที่ชอบให้อัตโนมัติ</p>
           </div>
           <button id="loginNextBtn" type="button" class="w-full py-3.5 rounded-xl bg-[#3B185F] hover:bg-[#4e217d] text-white font-bold text-base shadow-lg hover:shadow-xl transition flex items-center justify-center gap-2">
             ถัดไป <i class="fa-solid fa-arrow-right"></i>
@@ -103,7 +103,7 @@
             </button>
           </div>
           <div>
-            <label class="block text-sm font-semibold text-gray-700 mb-1.5">รหัสผ่าน (3 ตัวอักษรของเดือนที่ชอบ)</label>
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">เดือนที่ชอบ (3 ตัวอักษรภาษาอังกฤษ)</label>
             <div class="relative">
               <i class="fa-solid fa-key absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
               <input id="loginMonthPass" type="text" maxlength="3" placeholder="เช่น JAN, MAR, DEC"
@@ -360,7 +360,7 @@
             </p>
             <p id="pdfOpenedText" class="hidden text-emerald-700 font-bold text-sm mt-2.5 flex items-center justify-center gap-1.5 text-center">
               <i class="fa-solid fa-circle-check"></i>
-              เปิดอ่านเอกสารแล้ว สามารถติ๊กรับทราบและเซ็นชื่อได้ด้านล่าง
+              เปิดอ่านเอกสารแล้ว — กลับสู่ฟอร์มการตอบรับ เพื่อติ๊กรับทราบและเซ็นชื่อได้ด้านล่าง
             </p>
           </div>
         </div>
@@ -1222,121 +1222,45 @@
     const markPdfOpened = () => {
       hasOpenedPdf = true;
       updateAckLockState();
+      showToast('เปิดเอกสารแล้ว กรุณากลับสู่ฟอร์มการตอบรับเพื่อติ๊กรับทราบและเซ็นชื่อ', 'info');
     };
     if (mainPdfLinkEl) mainPdfLinkEl.addEventListener('click', markPdfOpened);
     if (signModalPdfLinkEl) signModalPdfLinkEl.addEventListener('click', markPdfOpened);
 
-    // Canvas Signature Pad
-    const canvas = document.getElementById('signatureCanvas');
-    const ctx = canvas.getContext('2d');
-
-    function initCanvas() {
-      const rect = canvas.parentElement.getBoundingClientRect();
-      canvas.width = rect.width;
-      canvas.height = rect.height;
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1f1033';
-      hasDrawn = false;
-      document.getElementById('canvasHint').classList.remove('hidden');
+    // ผูกปุ่มพิมพ์ / Export PDF และส่งออก CSV ในโหมด Admin
+    const printPdfBtnEl = document.getElementById('printPdfBtn');
+    if (printPdfBtnEl) {
+      printPdfBtnEl.addEventListener('click', () => {
+        window.print();
+      });
     }
 
-    function getPos(e) {
-      const rect = canvas.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      return { x: clientX - rect.left, y: clientY - rect.top };
-    }
-
-    const startDraw = (e) => {
-      e.preventDefault();
-      isDrawing = true;
-      hasDrawn = true;
-      document.getElementById('canvasHint').classList.add('hidden');
-      const p = getPos(e);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      updateAckLockState();
-    };
-    const moveDraw = (e) => {
-      if (!isDrawing) return;
-      e.preventDefault();
-      const p = getPos(e);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-    };
-    const endDraw = () => { isDrawing = false; };
-
-    canvas.addEventListener('mousedown', startDraw);
-    canvas.addEventListener('mousemove', moveDraw);
-    window.addEventListener('mouseup', endDraw);
-    canvas.addEventListener('touchstart', startDraw, { passive: false });
-    canvas.addEventListener('touchmove', moveDraw, { passive: false });
-    window.addEventListener('touchend', endDraw);
-
-    document.getElementById('clearCanvasBtn').addEventListener('click', () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      hasDrawn = false;
-      document.getElementById('canvasHint').classList.remove('hidden');
-      updateAckLockState();
-    });
-
-    document.getElementById('saveSignatureBtn').addEventListener('click', () => {
-      if (!hasDrawn || !signingEmp) return;
-      const empFirst = signingEmp.first;
-      completedEmpName = empFirst;
-      const topic = getActiveTopic();
-      if (!state.signatures[topic.id]) state.signatures[topic.id] = {};
-      const now = new Date();
-      const ts = now.toLocaleDateString('th-TH') + ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-      state.signatures[topic.id][signingEmp.id] = {
-        sigData: canvas.toDataURL('image/png'),
-        timestamp: ts
-      };
-      saveState();
-      renderAll();
-      showToast(`บันทึกลายเซ็นของ ${empFirst} เรียบร้อยแล้ว`, 'success');
-
-      document.getElementById('verifyStep').classList.add('hidden');
-      document.getElementById('signatureStep').classList.add('hidden');
-      document.getElementById('doneEmpText').textContent = `ขอบคุณคุณ${empFirst} สำหรับการรับทราบประกาศ`;
-      document.getElementById('doneStep').classList.remove('hidden');
-    });
-
-    function finishAndExitAfterSign() {
-      closeSignModal();
-      if (currentUser && !currentUser.isAdmin) {
-        logout();
-      }
-    }
-
-    document.getElementById('doneEnterBtn').addEventListener('click', finishAndExitAfterSign);
-    document.addEventListener('keydown', (e) => {
-      const doneVisible = !document.getElementById('doneStep').classList.contains('hidden');
-      if (doneVisible && e.key === 'Enter') {
-        e.preventDefault();
-        finishAndExitAfterSign();
-      }
-    });
-
-    function closeSignModal() {
-      document.getElementById('signModal').classList.add('hidden');
-      document.getElementById('signModal').classList.remove('flex');
-      signingEmp = null;
-    }
-    document.getElementById('closeSignModalBtn').addEventListener('click', closeSignModal);
-
-    function removeSignature(empId) {
-      const emp = EMPLOYEES.find(e => e.id === empId);
-      showConfirm('ลบลายเซ็น', `ต้องการลบลายเซ็นของ ${emp ? emp.first + ' ' + emp.last : empId} ออกจากรายการนี้ใช่หรือไม่?`, () => {
+    const exportCsvBtnEl = document.getElementById('exportCsvBtn');
+    if (exportCsvBtnEl) {
+      exportCsvBtnEl.addEventListener('click', () => {
         const topic = getActiveTopic();
-        if (state.signatures[topic.id]) {
-          delete state.signatures[topic.id][empId];
-          saveState();
-          renderAll();
-          showToast('ลบลายเซ็นเรียบร้อยแล้ว', 'success');
-        }
+        const sigMap = state.signatures[topic.id] || {};
+        const rows = [['#', 'PER.NO', 'FirstName', 'LastName', 'Shift', 'Position', 'Status', 'Timestamp']];
+        EMPLOYEES.forEach((emp, idx) => {
+          const sig = sigMap[emp.id];
+          rows.push([
+            idx + 1,
+            emp.id,
+            emp.first,
+            emp.last,
+            emp.shift,
+            emp.pos,
+            sig ? 'SIGNED' : 'PENDING',
+            sig ? sig.timestamp : ''
+          ]);
+        });
+        const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `XB-C1_${topic.id}_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว', 'success');
       });
     }
 
@@ -1461,6 +1385,55 @@
       showToast('ส่งออกไฟล์สำรอง JSON เรียบร้อยแล้ว', 'success');
     });
 
+    // ส่งออกรายงานเป็นไฟล์ CSV (รองรับภาษาไทยด้วย UTF-8 BOM)
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      try {
+        const topic = getActiveTopic();
+        const sigMap = state.signatures[topic.id] || {};
+        const rows = [
+          ['#', 'รหัสพนักงาน', 'ชื่อ', 'นามสกุล', 'กะ (SHIFT)', 'ตำแหน่ง', 'สถานะ', 'วันที่รับทราบ']
+        ];
+        EMPLOYEES.forEach((emp, idx) => {
+          const sig = sigMap[emp.id];
+          rows.push([
+            idx + 1,
+            emp.id,
+            emp.first,
+            emp.last,
+            emp.shift,
+            emp.pos,
+            sig ? 'รับทราบแล้ว' : 'รอรับทราบ',
+            sig ? sig.timestamp : '-'
+          ]);
+        });
+        const csvContent = '\uFEFF' + rows.map(r =>
+          r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')
+        ).join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `XB-C1_${topic.id}_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว', 'success');
+      } catch (err) {
+        showToast('ไม่สามารถส่งออกไฟล์ CSV ได้', 'error');
+      }
+    });
+
+    // เปิดหน้าต่างพิมพ์ / บันทึกเป็น PDF ของเบราว์เซอร์
+    document.getElementById('printPdfBtn').addEventListener('click', () => {
+      try {
+        showToast('กำลังเปิดหน้าต่างพิมพ์ / Export PDF...', 'info');
+        setTimeout(() => {
+          window.print();
+        }, 120);
+      } catch (err) {
+        showToast('เบราว์เซอร์บล็อกการสั่งพิมพ์ กรุณากด Ctrl+P หรือ Cmd+P', 'warning');
+      }
+    });
+
     document.getElementById('importJsonInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1497,14 +1470,30 @@
       const empId = document.getElementById('loginEmpId').value.trim();
       const emp = EMPLOYEES.find(e => e.id === empId);
       if (!emp) {
-        showToast(empId ? `ไม่พบรหัสพนักงาน "${empId}" ในระบบ XB-C1` : 'กรุณากรอกรหัสพนักงาน', 'error');
+        showToast(empId ? `ไม่พบ PER. NO. "${empId}" ในระบบ XB-C1` : 'กรุณากรอก PER. NO.', 'error');
         return;
       }
       document.getElementById('loginPreviewName').textContent = `คุณ${emp.first}`;
-      document.getElementById('loginPreviewMeta').textContent = `รหัส ${emp.id} • SHIFT ${emp.shift}`;
+      document.getElementById('loginPreviewMeta').textContent = `PER. NO. ${emp.id} • SHIFT ${emp.shift}`;
       document.getElementById('loginStep1').classList.add('hidden');
       document.getElementById('loginStep2').classList.remove('hidden');
       document.getElementById('loginMonthPass').focus();
+    });
+
+    // กรอก PER. NO. ครบ 5 หลักแล้วไปหน้า "เดือนที่ชอบ" อัตโนมัติ
+    document.getElementById('loginEmpId').addEventListener('input', (e) => {
+      const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 5);
+      if (e.target.value !== digitsOnly) e.target.value = digitsOnly;
+      if (digitsOnly.length === 5) {
+        const emp = EMPLOYEES.find(item => item.id === digitsOnly);
+        if (emp) {
+          document.getElementById('loginPreviewName').textContent = `คุณ${emp.first}`;
+          document.getElementById('loginPreviewMeta').textContent = `PER. NO. ${emp.id} • SHIFT ${emp.shift}`;
+          document.getElementById('loginStep1').classList.add('hidden');
+          document.getElementById('loginStep2').classList.remove('hidden');
+          document.getElementById('loginMonthPass').focus();
+        }
+      }
     });
 
     document.getElementById('loginBackBtn').addEventListener('click', () => {
