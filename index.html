@@ -55,18 +55,18 @@
         <div class="w-16 h-16 rounded-2xl bg-[#3B185F] text-white flex items-center justify-center mx-auto mb-4 shadow-lg">
           <i class="fa-solid fa-file-signature text-2xl"></i>
         </div>
-        <h1 class="text-2xl font-extrabold text-[#3B185F]">XB-C1 E-Signature</h1>
+        <h1 class="text-2xl font-extrabold text-[#3B185F]">XB-C1 acknowledgement</h1>
         <p class="text-gray-500 text-sm mt-1">ระบบรับทราบประกาศและลงลายมือชื่อพนักงาน</p>
       </div>
 
-      <!-- กล่องแสดงหัวข้อและเนื้อหาประกาศบนหน้าแรก -->
+      <!-- กล่องแสดงหัวข้อประกาศบนหน้าแรกแบบสั้น 1 บรรทัด -->
       <div class="mb-5 bg-purple-50/90 border border-purple-200 rounded-2xl p-4 text-left">
         <div class="flex items-center gap-1.5 text-xs font-bold text-[#3B185F] mb-1">
           <i class="fa-solid fa-bullhorn"></i>
           <span>เรื่องที่ต้องการให้รับทราบ</span>
         </div>
-        <h2 id="loginAnnounceTitle" class="text-sm font-extrabold text-gray-900 leading-snug"></h2>
-        <p id="loginAnnounceContent" class="text-xs text-gray-600 mt-1 whitespace-pre-line leading-relaxed"></p>
+        <h2 id="loginAnnounceTitle" class="text-sm font-extrabold text-gray-900 truncate"></h2>
+        <p id="loginAnnounceContent" class="hidden"></p>
       </div>
 
       <form id="loginForm" class="space-y-4">
@@ -76,7 +76,7 @@
             <label class="block text-sm font-semibold text-gray-700 mb-1.5">PER. NO.</label>
             <div class="relative">
               <i class="fa-solid fa-id-badge absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
-              <input id="loginEmpId" type="text" inputmode="numeric" maxlength="5" placeholder="เช่น 30549" required
+              <input id="loginEmpId" type="text" inputmode="numeric" maxlength="5" placeholder="เช่น 99999" required
                 class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#3B185F] focus:border-[#3B185F] outline-none text-base transition" />
             </div>
             <p class="text-xs text-gray-400 mt-1.5">กรอก PER. NO. 5 หลัก ระบบจะไปหน้าเดือนที่ชอบให้อัตโนมัติ</p>
@@ -593,6 +593,109 @@
       }
     }
 
+    function updateAckLockState() {
+      const ackCheckbox = document.getElementById('ackCheckbox');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+      const saveBtn = document.getElementById('saveSignatureBtn');
+      const pdfWarn = document.getElementById('pdfWarningText');
+      const pdfDone = document.getElementById('pdfOpenedText');
+
+      const isAckChecked = !!(ackCheckbox && ackCheckbox.checked);
+      const canSign = Boolean(hasOpenedPdf && isAckChecked);
+
+      if (pdfWarn && pdfDone) {
+        const topic = getActiveTopic();
+        const hasPdf = !!(topic && topic.pdfUrl && topic.pdfUrl.trim());
+        if (hasPdf) {
+          pdfWarn.classList.toggle('hidden', hasOpenedPdf);
+          pdfDone.classList.toggle('hidden', !hasOpenedPdf);
+        }
+      }
+
+      if (canvasWrapper) {
+        canvasWrapper.classList.toggle('opacity-50', !canSign);
+        canvasWrapper.classList.toggle('pointer-events-none', !canSign);
+      }
+
+      if (saveBtn) {
+        saveBtn.disabled = !(canSign && hasDrawn);
+      }
+    }
+
+    function initCanvas() {
+      const canvas = document.getElementById('signatureCanvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1f2937';
+      hasDrawn = false;
+      isDrawing = false;
+      const hint = document.getElementById('canvasHint');
+      if (hint) hint.classList.remove('hidden');
+      updateAckLockState();
+
+      const getPos = (evt) => {
+        const r = canvas.getBoundingClientRect();
+        const clientX = evt.touches && evt.touches[0] ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches && evt.touches[0] ? evt.touches[0].clientY : evt.clientY;
+        return { x: clientX - r.left, y: clientY - r.top };
+      };
+
+      const startDraw = (evt) => {
+        if (!hasOpenedPdf || !document.getElementById('ackCheckbox')?.checked) return;
+        evt.preventDefault();
+        isDrawing = true;
+        const pos = getPos(evt);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      };
+
+      const moveDraw = (evt) => {
+        if (!isDrawing) return;
+        evt.preventDefault();
+        const pos = getPos(evt);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        hasDrawn = true;
+        const hintEl = document.getElementById('canvasHint');
+        if (hintEl) hintEl.classList.add('hidden');
+        updateAckLockState();
+      };
+
+      const endDraw = () => {
+        if (!isDrawing) return;
+        isDrawing = false;
+        ctx.closePath();
+        updateAckLockState();
+      };
+
+      canvas.onpointerdown = startDraw;
+      canvas.onpointermove = moveDraw;
+      canvas.onpointerup = endDraw;
+      canvas.onpointercancel = endDraw;
+      canvas.ontouchstart = startDraw;
+      canvas.ontouchmove = moveDraw;
+      canvas.ontouchend = endDraw;
+    }
+
+    function removeSignature(empId) {
+      const topic = getActiveTopic();
+      if (!state.signatures[topic.id] || !state.signatures[topic.id][empId]) return;
+      showConfirm('ลบลายเซ็น', `ต้องการลบลายเซ็นของรหัส ${empId} ใช่หรือไม่?`, () => {
+        delete state.signatures[topic.id][empId];
+        saveState();
+        renderAll();
+        showToast('ลบลายเซ็นเรียบร้อยแล้ว', 'success');
+      });
+    }
+
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -669,35 +772,11 @@
       const topic = getActiveTopic();
       const titleEl = document.getElementById('loginAnnounceTitle');
       const contentEl = document.getElementById('loginAnnounceContent');
-      if (titleEl) titleEl.textContent = topic.title;
-      if (contentEl) contentEl.textContent = topic.content;
-    }
-
-    function updateAckLockState() {
-      const topic = getActiveTopic();
-      const hasPdf = !!(topic.pdfUrl && topic.pdfUrl.trim());
-      const ackChecked = !!document.getElementById('ackCheckbox')?.checked;
-      const canAck = !hasPdf || hasOpenedPdf;
-
-      const ackCheckbox = document.getElementById('ackCheckbox');
-      const ackLabel = document.getElementById('ackCheckboxLabel');
-      const pdfWarn = document.getElementById('pdfWarningText');
-      const pdfDone = document.getElementById('pdfOpenedText');
-      const canvasWrapper = document.getElementById('canvasWrapper');
-      const saveBtn = document.getElementById('saveSignatureBtn');
-
-      if (ackCheckbox) ackCheckbox.disabled = !canAck;
-      if (ackLabel) ackLabel.classList.toggle('opacity-60', !canAck);
-      if (pdfWarn) pdfWarn.classList.toggle('hidden', canAck);
-      if (pdfDone) pdfDone.classList.toggle('hidden', !canAck);
-
-      const canSign = canAck && ackChecked;
-      if (canvasWrapper) {
-        canvasWrapper.classList.toggle('opacity-50', !canSign);
-        canvasWrapper.classList.toggle('pointer-events-none', !canSign);
-      }
-      if (saveBtn) {
-        saveBtn.disabled = !(canSign && hasDrawn);
+      const shortTitle = (topic.title || '').replace(/^เรื่อง:\s*/i, '').trim() || 'ยกเลิกการใช้งานเครื่องตรวจจับโลหะแบบมือถือ (HHMD)';
+      if (titleEl) titleEl.textContent = shortTitle;
+      if (contentEl) {
+        contentEl.textContent = '';
+        contentEl.classList.add('hidden');
       }
     }
 
