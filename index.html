@@ -318,7 +318,7 @@
     </div>
 
     <footer class="text-center text-xs text-gray-400 py-2 no-print">
-      ระบบรับทราบและลงลายมือชื่อพนักงาน XB-C1 &bull; รองรับการซิงค์ข้อมูลเรียลไทม์ข้ามอุปกรณ์ (พร้อมโหมดสำรองในเครื่อง)
+      ระบบรับทราบและลงลายมือชื่อพนักงาน XB-C1 &bull; เชื่อมต่อซิงค์เรียลไทม์ข้ามอุปกรณ์อัตโนมัติ (Google Sheets)
     </footer>
   </div>
 
@@ -550,6 +550,7 @@
     const STORAGE_KEY = 'xb_c1_esig_data_v2';
     const ADMIN_PIN = '1098';
     const CLOUD_SYNC_STORAGE_KEY = 'xb_c1_cloud_config_v1';
+    const DEFAULT_CLOUD_ENDPOINT = 'https://script.google.com/macros/s/AKfycby7kWl3gQwkEX9DL7tLovjQmGcdy_L9ELsmSIqx_wKlEX6OZfUY_jxnUB7qT_pPRwKoUg/exec';
 
     const DEFAULT_STATE = {
       activeTopicId: 't1',
@@ -582,21 +583,21 @@
     function loadCloudConfig() {
       try {
         const raw = localStorage.getItem(CLOUD_SYNC_STORAGE_KEY);
-        if (!raw) return { endpointUrl: '', roomId: 'xb-c1-main', lastSync: '' };
+        if (!raw) return { endpointUrl: DEFAULT_CLOUD_ENDPOINT, roomId: 'xb-c1-main', lastSync: '' };
         const parsed = JSON.parse(raw);
         return {
-          endpointUrl: (parsed.endpointUrl || '').trim(),
+          endpointUrl: (parsed.endpointUrl || DEFAULT_CLOUD_ENDPOINT).trim(),
           roomId: (parsed.roomId || 'xb-c1-main').trim() || 'xb-c1-main',
           lastSync: parsed.lastSync || ''
         };
       } catch (e) {
-        return { endpointUrl: '', roomId: 'xb-c1-main', lastSync: '' };
+        return { endpointUrl: DEFAULT_CLOUD_ENDPOINT, roomId: 'xb-c1-main', lastSync: '' };
       }
     }
 
     function saveCloudConfig(cfg) {
       cloudConfig = {
-        endpointUrl: (cfg.endpointUrl || '').trim(),
+        endpointUrl: (cfg.endpointUrl || DEFAULT_CLOUD_ENDPOINT).trim(),
         roomId: (cfg.roomId || 'xb-c1-main').trim() || 'xb-c1-main',
         lastSync: cfg.lastSync || cloudConfig.lastSync || ''
       };
@@ -664,7 +665,7 @@
         if (remoteState && remoteState.topics) {
           const prevJson = JSON.stringify(state);
           state = mergeStateData(state, remoteState);
-          saveState();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           cloudConfig.lastSync = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           saveCloudConfig(cloudConfig);
           if (JSON.stringify(state) !== prevJson || !silent) {
@@ -686,7 +687,7 @@
       try {
         const res = await fetch(cloudConfig.endpointUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             roomId: cloudConfig.roomId,
             updatedAt: new Date().toISOString(),
@@ -697,7 +698,7 @@
         cloudConfig.lastSync = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         saveCloudConfig(cloudConfig);
         updateCloudStatusBadge(`อัปเดตแล้ว ${cloudConfig.lastSync}`, 'ok');
-        if (!silent) showToast('ส่งข้อมูลขึ้นระบบเรียลไทม์เรียบร้อยแล้ว', 'success');
+        if (!silent) showToast('ส่งข้อมูลขึ้น Google Sheets เรียบร้อยแล้ว', 'success');
       } catch (err) {
         updateCloudStatusBadge('ส่งขึ้น Cloud ไม่สำเร็จ (เก็บในเครื่องแล้ว)', 'warn');
         if (!silent) showToast('ส่งข้อมูลขึ้นระบบกลางไม่สำเร็จ แต่บันทึกในเครื่องแล้ว', 'warning');
@@ -736,7 +737,7 @@
           </div>
           <div class="p-5 space-y-4 text-sm">
             <p class="text-gray-600 leading-relaxed">
-              ใส่ <strong>Endpoint URL</strong> ของระบบรับ-ส่งข้อมูลกลาง (เช่น Web App API ที่รองรับ GET/POST JSON) เพื่อให้พนักงานเซ็นบนมือถือแล้ว <strong>Admin เห็นทันทีแบบเรียลไทม์</strong>
+              ระบบได้ฝังลิงก์ Google Apps Script ของคุณไว้เป็นค่าเริ่มต้นแล้ว เพื่อให้พนักงานเซ็นบนมือถือแล้ว <strong>Admin เห็นทันทีแบบเรียลไทม์</strong>
             </p>
             <div>
               <label class="block font-bold text-gray-700 mb-1">Endpoint URL (HTTPS)</label>
@@ -937,7 +938,6 @@
         showToast('รหัสผ่าน Admin ไม่ถูกต้อง', 'error');
         return;
       }
-      // โหลดข้อมูลล่าสุดจาก localStorage เผื่อพนักงานเพิ่งเซ็นในแท็บ/เครื่องเดียวกัน
       state = loadState();
       currentUser = { id: 'ADMIN', name: 'ผู้ดูแลระบบ (Admin)', shift: 'ALL', isAdmin: true };
       selectedShift = 'ALL';
@@ -947,6 +947,9 @@
       document.getElementById('adminLoginModal').classList.remove('flex');
       document.getElementById('adminPasswordInput').value = '';
       enterMainApp();
+      if (cloudConfig.endpointUrl) {
+        pullFromCloud(true);
+      }
       const topic = getActiveTopic();
       const sigCount = Object.keys(state.signatures[topic.id] || {}).length;
       showToast(`เข้าสู่โหมด Admin แล้ว (พบลายเซ็นในหัวข้อนี้ ${sigCount} คน)`, 'success');
@@ -966,7 +969,6 @@
       document.getElementById('adminShiftSummaryBox').classList.toggle('hidden', !currentUser.isAdmin);
       document.getElementById('addTopicBtn').classList.toggle('hidden', !currentUser.isAdmin);
 
-      // แสดงปุ่มกรองกะเฉพาะ Admin ส่วนพนักงานทั่วไปให้แสดงเป็นป้ายชื่อกลุ่มตัวเอง
       const shiftBtns = document.getElementById('shiftFilterBtns');
       if (currentUser.isAdmin) {
         shiftBtns.innerHTML = `
@@ -989,7 +991,6 @@
       renderAll();
       resetIdleTimer();
 
-      // พนักงานเมื่อเข้าสู่ระบบแล้ว เปิดหน้าต่างอ่านและเซ็นชื่อของตนเองทันที (ไม่ต้องไถหา)
       if (!currentUser.isAdmin) {
         const existingSig = (state.signatures[getActiveTopic().id] || {})[currentUser.id];
         if (!existingSig) {
@@ -1028,7 +1029,6 @@
         pdfWrap.classList.add('hidden');
       }
 
-      // Topic select dropdown
       const sel = document.getElementById('topicSelect');
       sel.innerHTML = '';
       state.topics.forEach((t, idx) => {
@@ -1039,7 +1039,6 @@
         sel.appendChild(opt);
       });
 
-      // Stats (คำนวณตามสิทธิ์: Admin เห็นรวม 58 คน, พนักงานเห็นเฉพาะกลุ่มตนเอง)
       const sigMap = state.signatures[topic.id] || {};
       const scopedEmployees = (!currentUser || currentUser.isAdmin)
         ? EMPLOYEES
@@ -1054,7 +1053,6 @@
       document.getElementById('statPercent').textContent = `${pct}%`;
       document.getElementById('statBar').style.width = `${pct}%`;
 
-      // สรุปลำดับลายเซ็นทุกหัวข้อในเครื่องนี้ (ช่วยเช็กตอนเข้า Admin บน PC)
       const summaryBadge = document.getElementById('adminSigSummaryBadge');
       if (summaryBadge) {
         const totalAllTopics = Object.values(state.signatures || {}).reduce(
@@ -1307,7 +1305,6 @@
       renderAll();
       showToast(`บันทึกลายเซ็นของ ${empFirst} เรียบร้อยแล้ว`, 'success');
 
-      // แสดงหน้าจอเสร็จสิ้นพร้อมปุ่ม Enter เพื่อออกจากระบบ/ปิดหน้าจอ
       document.getElementById('verifyStep').classList.add('hidden');
       document.getElementById('signatureStep').classList.add('hidden');
       document.getElementById('doneEmpText').textContent = `ขอบคุณคุณ${empFirst} สำหรับการรับทราบประกาศ`;
@@ -1439,7 +1436,7 @@
       refreshBtn.insertAdjacentElement('afterend', btn);
     })();
 
-    // เริ่มซิงค์อัตโนมัติเมื่อเปิดหน้าเว็บ (ถ้าเคยตั้งค่า Endpoint ไว้แล้ว)
+    // เริ่มซิงค์อัตโนมัติทันทีเมื่อเปิดหน้าเว็บ
     if (cloudConfig.endpointUrl) {
       startRealtimePolling();
     }
