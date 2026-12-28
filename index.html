@@ -777,16 +777,16 @@
     function loadCloudConfig() {
       try {
         const raw = localStorage.getItem(CLOUD_SYNC_STORAGE_KEY);
-        if (!raw) return { endpointUrl: DEFAULT_CLOUD_ENDPOINT, roomId: DEFAULT_ROOM_ID, lastSync: '' };
+        if (!raw) return { endpointUrl: DEFAULT_CLOUD_ENDPOINT, roomId: 'xb-c1-bulletin-02', lastSync: '' };
         const parsed = JSON.parse(raw);
         return {
           endpointUrl: DEFAULT_CLOUD_ENDPOINT,
 
-roomId: DEFAULT_ROOM_ID,
+roomId: 'xb-c1-bulletin-02',
           lastSync: parsed.lastSync || ''
         };
       } catch (e) {
-        return { endpointUrl: DEFAULT_CLOUD_ENDPOINT, roomId: DEFAULT_ROOM_ID, lastSync: '' };
+        return { endpointUrl: DEFAULT_CLOUD_ENDPOINT, roomId: 'xb-c1-bulletin-02', lastSync: '' };
       }
     }
 
