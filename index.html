@@ -780,8 +780,9 @@
         if (!raw) return { endpointUrl: DEFAULT_CLOUD_ENDPOINT, roomId: DEFAULT_ROOM_ID, lastSync: '' };
         const parsed = JSON.parse(raw);
         return {
-          endpointUrl: (parsed.endpointUrl || DEFAULT_CLOUD_ENDPOINT).trim(),
-          roomId: (parsed.roomId || DEFAULT_ROOM_ID).trim() || DEFAULT_ROOM_ID,
+          endpointUrl: DEFAULT_CLOUD_ENDPOINT,
+
+roomId: DEFAULT_ROOM_ID,
           lastSync: parsed.lastSync || ''
         };
       } catch (e) {
