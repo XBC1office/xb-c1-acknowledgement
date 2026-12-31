@@ -1431,7 +1431,7 @@ roomId: 'xb-c1-bulletin-02',
       document.getElementById('signModal').classList.remove('flex');
       const empSummary = `${signingEmp.id} ${signingEmp.first}`;
       if (currentUser && !currentUser.isAdmin) {
-        await Promise.race([syncPromise, new Promise(resolve => setTimeout(resolve, 600))]);
+        await Promise.race([syncPromise, new Promise(resolve => setTimeout(resolve, 3500))]);
         logout();
         showToast(`บันทึกลายเซ็นของ ${empSummary} เรียบร้อยแล้ว และออกจากระบบอัตโนมัติ`, 'success');
       } else {
