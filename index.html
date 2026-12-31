@@ -855,8 +855,10 @@ roomId: 'xb-c1-bulletin-02',
         cloudConfig.lastSync = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         saveCloudConfig(cloudConfig);
         updateCloudStatusBadge(`ส่งแล้ว ${cloudConfig.lastSync}`, 'ok');
+        showToast(`ส่งข้อมูลแล้ว (${Math.round(bodyPayload.length / 1024)} KB)`, 'info');
         if (!silent) showToast('ส่งข้อมูลขึ้น Google Sheets แล้ว', 'success');
       } catch (e) {
+        showToast('Error: ' + e.message, 'error');
         updateCloudStatusBadge('ส่งไม่สำเร็จ', 'warn');
       }
     }
